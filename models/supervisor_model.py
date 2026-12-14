@@ -1,53 +1,125 @@
 from datetime import date
-from sqlalchemy import text
-from models import db, fetch_records, update_record
+from models import fetch_records
+from models.eligibility_model import resolve_employee_eligibility
+from models.entitlement_model import calculate_entitlement_balance
+from services.request_service import issue_approved_request, transition_request_status
 
 
-def _row(row, mapping=None):
-    if mapping:
-        return {name: row[index] for index, name in enumerate(mapping)}
-    if hasattr(row, "_mapping"):
-        return dict(row._mapping)
-    return dict(row)
+def _row(row, mapping):
+    return {name: row[index] for index, name in enumerate(mapping)}
+
+
+def _parse_iso_date(date_str):
+    if not date_str:
+        return None
+    try:
+        return date.fromisoformat(date_str.strip()).isoformat()
+    except ValueError:
+        return None
 
 
 def get_supervisor_dashboard_stats():
-    total = fetch_records("SELECT COUNT(*) AS count FROM uniforms")[0][0]
+    total = fetch_records("SELECT COUNT(*) FROM uniform_variants")[0][0]
     available = fetch_records(
-        "SELECT COUNT(*) AS count FROM uniforms WHERE status = 'Available' AND quantity > 0"
+        """
+        SELECT COUNT(*)
+        FROM uniform_variants v
+        JOIN uniform_products p ON p.id = v.product_id
+        JOIN inventory inv ON inv.variant_id = v.id
+        WHERE p.active = TRUE AND v.active = TRUE
+          AND (inv.on_hand_quantity - inv.reserved_quantity) > 0
+        """
     )[0][0]
-    pending = fetch_records(
-        "SELECT COUNT(*) AS count FROM uniform_requests WHERE status = 'Pending'"
-    )[0][0]
+    pending = fetch_records("SELECT COUNT(*) FROM uniform_requests WHERE status = 'Pending'")[0][0]
+    under_review = fetch_records("SELECT COUNT(*) FROM uniform_requests WHERE status = 'Under Review'")[0][0]
+    approved_awaiting = fetch_records("SELECT COUNT(*) FROM uniform_requests WHERE status = 'Approved'")[0][0]
     active = fetch_records(
-        "SELECT COUNT(*) AS count FROM uniform_requests WHERE status != 'Rejected'"
+        "SELECT COUNT(*) FROM uniform_requests WHERE status NOT IN ('Rejected', 'Completed', 'Cancelled')"
     )[0][0]
+    lacking_stock = fetch_records(
+        """
+        SELECT COUNT(*)
+        FROM uniform_requests ur
+        JOIN inventory inv ON inv.variant_id = ur.variant_id
+        WHERE ur.status = 'Approved'
+          AND (inv.on_hand_quantity - inv.reserved_quantity) < COALESCE(ur.quantity_requested, 1)
+        """
+    )[0][0]
+    dept_demand = fetch_records(
+        """
+        SELECT COALESCE(d.department_name, 'Unassigned') AS dept, COUNT(ur.id) AS cnt
+        FROM uniform_requests ur
+        LEFT JOIN employees e ON e.user_id = ur.user_id
+        LEFT JOIN departments d ON d.id = e.department_id
+        GROUP BY COALESCE(d.department_name, 'Unassigned')
+        ORDER BY cnt DESC, dept ASC
+        """
+    )
+    recently_issued = fetch_records(
+        """
+        SELECT ur.id, COALESCE(ur.requested_product_name, p.product_name, u.uniform_name),
+               s.name, ur.issued_date
+        FROM uniform_requests ur
+        JOIN users s ON s.id = ur.user_id
+        LEFT JOIN uniform_variants v ON v.id = ur.variant_id
+        LEFT JOIN uniform_products p ON p.id = v.product_id
+        LEFT JOIN uniforms u ON u.id = ur.uniform_id
+        WHERE ur.status IN ('Issued', 'Completed')
+        ORDER BY ur.issued_date DESC NULLS LAST, ur.id DESC
+        LIMIT 5
+        """
+    )
     return {
         "total_uniforms": total,
         "available_uniforms": available,
         "pending_requests": pending,
+        "under_review_requests": under_review,
+        "approved_awaiting_issue": approved_awaiting,
         "active_requests": active,
+        "approved_lacking_stock": lacking_stock,
+        "department_demand": [{"department_name": r[0], "request_count": int(r[1])} for r in dept_demand],
+        "recently_issued": [
+            {"request_id": f"REQ-{r[0]:03d}", "uniform_name": r[1], "staff_name": r[2], "issued_date": str(r[3] or "—")}
+            for r in recently_issued
+        ],
     }
 
 
 def get_recent_uniform_requests(limit=5):
-    limit = max(int(limit), 1)
+    limit_val = max(int(limit), 1)
     rows = fetch_records(
-        "SELECT ur.id, u.uniform_name, s.name, ur.request_date, ur.status "
-        "FROM uniform_requests ur "
-        "JOIN users s ON ur.user_id = s.id "
-        "JOIN uniforms u ON ur.uniform_id = u.id "
-        "ORDER BY ur.request_date DESC, ur.id DESC "
-        f"LIMIT {limit}"
+        """
+        SELECT
+            ur.id,
+            COALESCE(ur.requested_product_name, p.product_name, u.uniform_name) AS uniform_name,
+            COALESCE(ur.requested_size_label, so.size_label, u.size, '') AS size_label,
+            COALESCE(ur.quantity_requested, 1) AS qty,
+            s.name,
+            ur.request_date,
+            ur.status
+        FROM uniform_requests ur
+        JOIN users s ON ur.user_id = s.id
+        LEFT JOIN uniform_variants v ON v.id = ur.variant_id
+        LEFT JOIN uniform_products p ON p.id = v.product_id
+        LEFT JOIN size_options so ON so.id = v.size_option_id
+        LEFT JOIN uniforms u ON u.id = ur.uniform_id
+        ORDER BY ur.request_date DESC, ur.id DESC
+        LIMIT :lim
+        """,
+        {"lim": limit_val},
     )
     result = []
     for row in rows:
-        data = _row(row, ["request_id_raw", "uniform_name", "staff_name", "request_date", "status"])
-        request_id_raw = data["request_id_raw"]
+        data = _row(row, ["request_id_raw", "uniform_name", "size_label", "qty", "staff_name", "request_date", "status"])
         status = data["status"]
+        display_name = (
+            f"{data['uniform_name']} ({data['size_label']} x{data['qty']})"
+            if data["size_label"]
+            else data["uniform_name"]
+        )
         result.append({
-            "request_id": f"REQ-{request_id_raw:03d}",
-            "uniform_name": data["uniform_name"],
+            "request_id": f"REQ-{data['request_id_raw']:03d}",
+            "uniform_name": display_name,
             "staff_name": data["staff_name"],
             "request_date": str(data["request_date"]),
             "status_label": status,
@@ -56,100 +128,145 @@ def get_recent_uniform_requests(limit=5):
     return result
 
 
-def get_supervisor_requests_list():
-    rows = fetch_records(
-        "SELECT ur.id, u.uniform_name, s.name, ur.request_reason, ur.request_date, ur.status "
-        "FROM uniform_requests ur JOIN users s ON ur.user_id=s.id "
-        "JOIN uniforms u ON ur.uniform_id=u.id ORDER BY ur.request_date DESC, ur.id DESC"
-    )
+def get_supervisor_requests_list(department_id="", date_filter="", category_id="", status_filter=""):
+    sql = """
+        SELECT
+            ur.id, ur.user_id,
+            COALESCE(ur.requested_product_name, p.product_name, u.uniform_name) AS product_name,
+            COALESCE(ur.requested_size_label, so.size_label, u.size, '') AS size_label,
+            COALESCE(ur.requested_sku, v.sku, '') AS sku,
+            COALESCE(ur.quantity_requested, 1) AS qty,
+            s.name, COALESCE(e.employee_code, s.employee_id, '—') AS emp_code,
+            COALESCE(d.department_name, 'Unassigned') AS dept_name,
+            COALESCE(des.designation_name, 'Unassigned') AS desig_name,
+            ur.request_reason, ur.request_date, ur.status,
+            COALESCE(inv.on_hand_quantity - inv.reserved_quantity, u.quantity, 0) AS stock_avail,
+            p.id AS product_id, p.category_id, ur.entitlement_id
+        FROM uniform_requests ur
+        JOIN users s ON ur.user_id = s.id
+        LEFT JOIN employees e ON e.user_id = ur.user_id
+        LEFT JOIN departments d ON d.id = e.department_id
+        LEFT JOIN designations des ON des.id = e.designation_id
+        LEFT JOIN uniform_variants v ON v.id = ur.variant_id
+        LEFT JOIN uniform_products p ON p.id = v.product_id
+        LEFT JOIN size_options so ON so.id = v.size_option_id
+        LEFT JOIN inventory inv ON inv.variant_id = v.id
+        LEFT JOIN uniforms u ON u.id = ur.uniform_id
+        WHERE 1=1
+    """
+    params = {}
+    if department_id:
+        try:
+            params["did"] = int(department_id)
+            sql += " AND e.department_id = :did"
+        except (TypeError, ValueError):
+            pass
+    parsed_date = _parse_iso_date(date_filter)
+    if parsed_date:
+        params["rdate"] = parsed_date
+        sql += " AND ur.request_date = :rdate"
+    if category_id:
+        try:
+            params["cid"] = int(category_id)
+            sql += " AND p.category_id = :cid"
+        except (TypeError, ValueError):
+            pass
+    if status_filter and status_filter.lower() != "all":
+        params["st"] = status_filter
+        sql += " AND ur.status = :st"
+
+    sql += " ORDER BY ur.request_date DESC, ur.id DESC"
+    rows = fetch_records(sql, params)
     result = []
-    for row in rows:
-        data = _row(row, ["id", "uniform_name", "staff_name", "request_reason", "request_date", "status"])
-        status = data["status"]
+    for r in rows:
+        status = r[12]
+        elig_label = "Legacy"
+        if r[14] is not None and r[15] is not None:
+            elig = resolve_employee_eligibility(r[1], r[14], r[15])
+            elig_label = "Eligible" if elig["eligible"] else "Ineligible"
+        ent_rem = "—"
+        if r[16] is not None:
+            bal = calculate_entitlement_balance(r[16])
+            if bal:
+                ent_rem = f"{bal['remaining_quantity']} / {bal['allocated_quantity']}"
+
+        display_name = f"{r[2]} ({r[3]} x{r[5]})" if r[3] else r[2]
         result.append({
-            "id": data["id"],
-            "request_id": f"REQ-{data['id']:03d}",
-            "uniform_name": data["uniform_name"],
-            "staff_name": data["staff_name"],
-            "reason": data["request_reason"] or "",
-            "request_reason": data["request_reason"] or "",
-            "request_date": str(data["request_date"]),
+            "id": r[0],
+            "request_id": f"REQ-{r[0]:03d}",
+            "uniform_name": display_name,
+            "product_name": r[2],
+            "size_label": r[3],
+            "sku": r[4],
+            "quantity_requested": int(r[5]),
+            "staff_name": r[6],
+            "employee_code": r[7],
+            "department_name": r[8],
+            "designation_name": r[9],
+            "reason": r[10] or "",
+            "request_reason": r[10] or "",
+            "request_date": str(r[11]),
             "status": status,
             "status_label": status,
             "status_class": str(status).lower().replace(" ", "-"),
-            "is_pending": status == "Pending",
+            "stock_available": int(r[13]),
+            "eligibility_status": elig_label,
+            "entitlement_balance": ent_rem,
+            "can_review": status == "Pending",
+            "can_approve_reject": status in ("Pending", "Under Review"),
+            "is_pending": status in ("Pending", "Under Review"),
         })
     return result
 
 
-def get_uniform_request_by_id(request_id):
-    rows = fetch_records(
-        "SELECT ur.id, ur.user_id, ur.uniform_id, ur.request_reason, ur.request_date, "
-        "ur.status, ur.issued_date, u.uniform_name, u.quantity, s.name "
-        "FROM uniform_requests ur JOIN users s ON ur.user_id=s.id "
-        "JOIN uniforms u ON ur.uniform_id=u.id WHERE ur.id=:id",
-        {"id": int(request_id)},
-    )
-    if not rows:
-        return None
-    row = rows[0]
-    data = _row(row, ["id", "user_id", "uniform_id", "request_reason", "request_date",
-                      "status", "issued_date", "uniform_name", "quantity", "staff_name"])
-    return data
+def review_uniform_request(request_id, performed_by=None):
+    return transition_request_status(request_id, "Under Review", performed_by, "Store Supervisor", "Moved to Under Review")
 
 
-def review_uniform_request(request_id):
-    item = get_uniform_request_by_id(request_id)
-    if not item:
-        return False, "Uniform request not found."
-    if item["status"] == "Completed":
-        return False, "Completed requests cannot be modified."
-    if item["status"] != "Pending":
-        return False, "Uniform request cannot be reviewed in its current status."
-    update_record("UPDATE uniform_requests SET status='Under Review' WHERE id=:id", {"id": int(request_id)})
-    return True, "Request is now under review."
+def approve_uniform_request(request_id, performed_by=None):
+    return transition_request_status(request_id, "Approved", performed_by, "Store Supervisor", "Approved by Store Supervisor")
 
 
-def approve_uniform_request(request_id):
-    item = get_uniform_request_by_id(request_id)
-    if not item:
-        return False, "Uniform request not found."
-    if item["status"] == "Completed":
-        return False, "Completed requests cannot be modified."
-    if item["status"] not in ("Pending", "Under Review"):
-        return False, "Uniform request cannot be approved in its current status."
-    update_record("UPDATE uniform_requests SET status='Approved' WHERE id=:id", {"id": int(request_id)})
-    return True, "Request approved successfully."
-
-
-def reject_uniform_request(request_id):
-    item = get_uniform_request_by_id(request_id)
-    if not item:
-        return False, "Uniform request not found."
-    if item["status"] == "Completed":
-        return False, "Completed requests cannot be modified."
-    if item["status"] not in ("Pending", "Under Review"):
-        return False, "Uniform request cannot be rejected in its current status."
-    update_record("UPDATE uniform_requests SET status='Rejected' WHERE id=:id", {"id": int(request_id)})
-    return True, "Request rejected successfully."
+def reject_uniform_request(request_id, performed_by=None, reason=""):
+    return transition_request_status(request_id, "Rejected", performed_by, "Store Supervisor", reason)
 
 
 def get_uniform_processing_list():
     rows = fetch_records(
-        "SELECT ur.id, u.uniform_name, s.name, u.quantity, ur.issued_date, ur.status "
-        "FROM uniform_requests ur JOIN users s ON ur.user_id=s.id "
-        "JOIN uniforms u ON ur.uniform_id=u.id "
-        "WHERE ur.status IN ('Approved','Issued') "
-        "ORDER BY ur.request_date DESC, ur.id ASC"
+        """
+        SELECT
+            ur.id,
+            COALESCE(ur.requested_product_name, p.product_name, u.uniform_name) AS uniform_name,
+            COALESCE(ur.requested_size_label, so.size_label, u.size, '') AS size_label,
+            COALESCE(ur.quantity_requested, 1) AS qty_req,
+            s.name,
+            COALESCE(inv.on_hand_quantity - inv.reserved_quantity, u.quantity, 0) AS available_qty,
+            ur.issued_date,
+            ur.status
+        FROM uniform_requests ur
+        JOIN users s ON ur.user_id = s.id
+        LEFT JOIN uniform_variants v ON v.id = ur.variant_id
+        LEFT JOIN uniform_products p ON p.id = v.product_id
+        LEFT JOIN size_options so ON so.id = v.size_option_id
+        LEFT JOIN inventory inv ON inv.variant_id = v.id
+        LEFT JOIN uniforms u ON u.id = ur.uniform_id
+        WHERE ur.status IN ('Approved', 'Issued')
+        ORDER BY ur.request_date DESC, ur.id ASC
+        """
     )
     result = []
     for row in rows:
-        data = _row(row, ["id", "uniform_name", "staff_name", "quantity", "issued_date", "status"])
+        data = _row(row, ["id", "uniform_name", "size_label", "qty_req", "staff_name", "quantity", "issued_date", "status"])
         status = data["status"]
+        display_name = (
+            f"{data['uniform_name']} ({data['size_label']} x{data['qty_req']})"
+            if data["size_label"]
+            else data["uniform_name"]
+        )
         result.append({
             "id": data["id"],
             "request_id": f"REQ-{data['id']:03d}",
-            "uniform_name": data["uniform_name"],
+            "uniform_name": display_name,
             "staff_name": data["staff_name"],
             "quantity": data["quantity"],
             "issued_date": str(data["issued_date"]) if data["issued_date"] else "—",
@@ -162,107 +279,55 @@ def get_uniform_processing_list():
     return result
 
 
-def issue_uniform_request(request_id):
-    req_id = int(request_id)
-    try:
-        req_row = db.session.execute(
-            text(
-                "SELECT id, uniform_id, status "
-                "FROM uniform_requests "
-                "WHERE id = :id "
-                "FOR UPDATE"
-            ),
-            {"id": req_id},
-        ).first()
-
-        if not req_row:
-            db.session.rollback()
-            return False, "Uniform request not found."
-
-        status = req_row[2]
-        if status == "Completed":
-            db.session.rollback()
-            return False, "Completed requests cannot be modified."
-        if status != "Approved":
-            db.session.rollback()
-            return False, "Uniform request cannot be issued in its current status."
-
-        uniform_id = int(req_row[1])
-        uniform_row = db.session.execute(
-            text(
-                "SELECT id, quantity "
-                "FROM uniforms "
-                "WHERE id = :uniform_id "
-                "FOR UPDATE"
-            ),
-            {"uniform_id": uniform_id},
-        ).first()
-
-        if not uniform_row or int(uniform_row[1]) <= 0:
-            db.session.rollback()
-            return False, "Cannot issue uniform: insufficient quantity available."
-
-        req_updated = db.session.execute(
-            text(
-                "UPDATE uniform_requests "
-                "SET status = 'Issued', issued_date = :issued_date "
-                "WHERE id = :id AND status = 'Approved'"
-            ),
-            {"issued_date": date.today().isoformat(), "id": req_id},
-        )
-        uni_updated = db.session.execute(
-            text(
-                "UPDATE uniforms "
-                "SET quantity = quantity - 1 "
-                "WHERE id = :uniform_id AND quantity > 0"
-            ),
-            {"uniform_id": uniform_id},
-        )
-
-        if req_updated.rowcount != 1 or uni_updated.rowcount != 1:
-            db.session.rollback()
-            return False, "Cannot issue uniform due to concurrent modification or insufficient stock."
-
-        db.session.commit()
-        return True, "Uniform issued successfully."
-    except Exception:
-        db.session.rollback()
-        raise
+def issue_uniform_request(request_id, performed_by=None):
+    return issue_approved_request(request_id, supervisor_user_id=performed_by)
 
 
-def complete_uniform_request(request_id):
-    item = get_uniform_request_by_id(request_id)
-    if not item:
-        return False, "Uniform request not found."
-    if item["status"] == "Completed":
-        return False, "Completed requests cannot be modified."
-    if item["status"] != "Issued":
-        return False, "Uniform request cannot be completed in its current status."
-    update_record("UPDATE uniform_requests SET status='Completed' WHERE id=:id", {"id": int(request_id)})
-    return True, "Distribution completed successfully."
+def complete_uniform_request(request_id, performed_by=None):
+    return transition_request_status(request_id, "Completed", performed_by, "Store Supervisor", "Distribution completed")
 
 
 def get_supervisor_request_history(date_filter="", status_filter="all"):
-    sql = (
-        "SELECT ur.id, u.uniform_name, s.name, ur.request_date, ur.issued_date, ur.status "
-        "FROM uniform_requests ur JOIN users s ON ur.user_id=s.id "
-        "JOIN uniforms u ON ur.uniform_id=u.id WHERE 1=1"
-    )
+    sql = """
+        SELECT
+            ur.id,
+            COALESCE(ur.requested_product_name, p.product_name, u.uniform_name) AS uniform_name,
+            COALESCE(ur.requested_size_label, so.size_label, u.size, '') AS size_label,
+            COALESCE(ur.quantity_requested, 1) AS qty,
+            s.name,
+            ur.request_date,
+            ur.issued_date,
+            ur.status
+        FROM uniform_requests ur
+        JOIN users s ON ur.user_id = s.id
+        LEFT JOIN uniform_variants v ON v.id = ur.variant_id
+        LEFT JOIN uniform_products p ON p.id = v.product_id
+        LEFT JOIN size_options so ON so.id = v.size_option_id
+        LEFT JOIN uniforms u ON u.id = ur.uniform_id
+        WHERE 1=1
+    """
     params = {}
-    if date_filter:
+    parsed_date = _parse_iso_date(date_filter)
+    if parsed_date:
         sql += " AND ur.request_date = :date_filter"
-        params["date_filter"] = date_filter
+        params["date_filter"] = parsed_date
     if status_filter and status_filter.lower() != "all":
         sql += " AND ur.status = :status_filter"
         params["status_filter"] = status_filter
-    sql += " ORDER BY ur.request_date DESC, ur.id ASC"
+    sql += " ORDER BY ur.request_date DESC, ur.id DESC"
     rows = fetch_records(sql, params)
     result = []
     for row in rows:
-        data = _row(row, ["id", "uniform_name", "staff_name", "request_date", "issued_date", "status"])
+        data = _row(row, ["id", "uniform_name", "size_label", "qty", "staff_name", "request_date", "issued_date", "status"])
         status = data["status"]
+        display_name = (
+            f"{data['uniform_name']} ({data['size_label']} x{data['qty']})"
+            if data["size_label"]
+            else data["uniform_name"]
+        )
         result.append({
-            "uniform_name": data["uniform_name"],
+            "id": data["id"],
+            "uniform_name": display_name,
             "staff_name": data["staff_name"],
             "request_date": str(data["request_date"]),
             "issued_date": str(data["issued_date"]) if data["issued_date"] else "—",

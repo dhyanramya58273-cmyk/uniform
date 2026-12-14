@@ -1,0 +1,96 @@
+{% extends "supervisor_base.html" %}
+{% set active_page = 'returns_exchanges' %}
+{% block title %}Returns, Quarantine &amp; Exchanges — UniTrack 2.0{% endblock %}
+{% block content %}
+<header class="page-header"><h1>Returns, Inspections, Quarantine &amp; Exchanges</h1></header>
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="alert alert-{{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card" style="margin-bottom:20px;">
+  <h2>Employee Uniform Returns</h2>
+  <table class="data-table">
+    <thead><tr><th>Ref</th><th>Employee</th><th>Item</th><th>Qty</th><th>Reason</th><th>Status / Condition</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for r in returns %}
+        <tr>
+          <td><code>{{ r.return_reference }}</code></td>
+          <td>{{ r.employee_name }} ({{ r.employee_code }})</td>
+          <td>{{ r.product_name }} ({{ r.size_label }})</td>
+          <td>{{ r.returned_quantity }}</td>
+          <td>{{ r.reason }}</td>
+          <td><strong>{{ r.return_status }}</strong><br><small>{{ r.physical_condition }}</small></td>
+          <td>
+            {% if r.return_status == 'Requested' %}
+              <form method="post" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="return_id" value="{{ r.id }}"><button name="action" value="Approved" type="submit">Approve</button><button name="action" value="Rejected" type="submit">Reject</button></form>
+            {% elif r.return_status in ('Approved', 'Received') %}
+              <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="inspect_return">
+                <input type="hidden" name="return_id" value="{{ r.id }}">
+                <select name="physical_condition">{% for c in conditions %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select>
+                <input name="inspection_result" type="text" placeholder="Inspection notes">
+                <button type="submit">Complete Inspection</button>
+              </form>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="7">No return requests.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" style="margin-bottom:20px;">
+  <h2>Quarantined Inventory (Excluded from Available Stock)</h2>
+  <table class="data-table">
+    <thead><tr><th>Return Ref</th><th>Item</th><th>Remaining Qty</th><th>Status</th><th>Disposition</th></tr></thead>
+    <tbody>
+      {% for q in quarantine %}
+        <tr>
+          <td><code>{{ q.return_reference }}</code></td>
+          <td>{{ q.product_name }} ({{ q.size_label }} — <code>{{ q.sku }}</code>)</td>
+          <td>{{ q.remaining_quantity }} / {{ q.quantity }}</td>
+          <td>{{ q.quarantine_status }}</td>
+          <td>
+            {% if q.quarantine_status == 'Quarantined' and q.remaining_quantity > 0 %}
+              <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="quarantine_id" value="{{ q.id }}">
+                <input name="quantity" type="number" min="1" max="{{ q.remaining_quantity }}" value="{{ q.remaining_quantity }}" style="width:70px;">
+                <input name="notes" type="text" placeholder="Notes">
+                <button name="action" value="RELEASE" type="submit">Release to Stock</button>
+                <button name="action" value="DISPOSE" type="submit">Dispose</button>
+              </form>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="5">No quarantined stock.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>Size Exchange Fulfillment</h2>
+  <table class="data-table">
+    <thead><tr><th>Exchange Ref</th><th>Employee</th><th>Original &rarr; Replacement</th><th>Qty</th><th>Approval / Issuance</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for ex in exchanges %}
+        <tr>
+          <td><code>{{ ex.exchange_reference }}</code></td>
+          <td>{{ ex.employee_name }}</td>
+          <td><code>{{ ex.orig_sku }}</code> &rarr; <code>{{ ex.rep_sku }}</code> ({{ ex.rep_size }})</td>
+          <td>{{ ex.exchange_quantity }}</td>
+          <td>{{ ex.approval_status }} / {{ ex.issuance_status }}</td>
+          <td>
+            {% if ex.approval_status in ('Pending', 'Awaiting Stock') %}
+              <form method="post" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="exchange_id" value="{{ ex.id }}"><button name="action" value="approve_exchange" type="submit">Approve &amp; Reserve</button></form>
+            {% elif ex.approval_status == 'Approved' and ex.issuance_status == 'Reserved' %}
+              <form method="post" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="exchange_id" value="{{ ex.id }}"><button name="action" value="issue_exchange" type="submit">Confirm Exchange Issuance</button></form>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="6">No exchange requests.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

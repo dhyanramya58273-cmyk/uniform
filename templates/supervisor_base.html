@@ -13,8 +13,13 @@
       <ul>
         <li><a id="nav-supervisor-dashboard" href="/supervisor/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a></li>
         <li><a id="nav-supervisor-uniforms" href="/supervisor/uniforms" class="{% if active_page == 'uniforms' %}active{% endif %}">Uniforms</a></li>
+        <li><a id="nav-supervisor-sizes" href="/supervisor/sizes" class="{% if active_page == 'sizes' %}active{% endif %}">Size Options</a></li>
         <li><a id="nav-supervisor-requests" href="/supervisor/requests" class="{% if active_page == 'requests' %}active{% endif %}">Requests</a></li>
+        <li><a id="nav-supervisor-reservations" href="/supervisor/reservations" class="{% if active_page == 'reservations' %}active{% endif %}">Reservations</a></li>
         <li><a id="nav-supervisor-uniform-processing" href="/supervisor/uniform-processing" class="{% if active_page == 'processing' %}active{% endif %}">Uniform Processing</a></li>
+        <li><a id="nav-supervisor-qr-distribution" href="/supervisor/qr-distribution" class="{% if active_page == 'qr_distribution' %}active{% endif %}">QR Distribution</a></li>
+        <li><a id="nav-supervisor-procurement" href="/supervisor/procurement" class="{% if active_page == 'procurement' %}active{% endif %}">Procurement</a></li>
+        <li><a id="nav-supervisor-returns-exchanges" href="/supervisor/returns-exchanges" class="{% if active_page == 'returns_exchanges' %}active{% endif %}">Returns &amp; Exchanges</a></li>
         <li><a id="nav-supervisor-history" href="/supervisor/history" class="{% if active_page == 'history' %}active{% endif %}">History</a></li>
       </ul>
     </nav>
@@ -24,6 +29,6 @@
       <a id="supervisor-logout-link" class="logout-link" href="/logout">Logout</a>
     </div>
   </aside>
-  <main class="main-content">{% block content %}{% endblock %}</main>
+  <main class="main-content">{% include '_workspace_header.html' %}{% block content %}{% endblock %}</main>
 </body>
 </html>

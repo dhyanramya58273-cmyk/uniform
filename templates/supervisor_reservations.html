@@ -1,0 +1,76 @@
+{% extends "supervisor_base.html" %}
+{% set active_page = "reservations" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_portal.css') }}">{% endblock %}
+{% block content %}
+<div class="page-header-row">
+  <div><h1>Stock Reservations</h1><p>Manage active, expiring, consumed, released, and expired stock reservations.</p></div>
+  <form method="post" action="/supervisor/reservations/expire-due">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button type="submit" class="btn-neutral">Expire Due Reservations</button>
+  </form>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <div class="filter-bar">
+    <a href="?filter=all" class="btn-neutral">All</a>
+    <a href="?filter=active" class="btn-neutral">Active</a>
+    <a href="?filter=expiring_soon" class="btn-neutral">Expiring Soon</a>
+    <a href="?filter=consumed" class="btn-neutral">Consumed</a>
+    <a href="?filter=released" class="btn-neutral">Released</a>
+    <a href="?filter=expired" class="btn-neutral">Expired</a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Reservation</th>
+          <th>Request</th>
+          <th>Employee</th>
+          <th>SKU / Size</th>
+          <th>Qty</th>
+          <th>Status</th>
+          <th>Reserved</th>
+          <th>Expires / Remaining</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for res in reservations %}
+          <tr>
+            <td><code>{{ res.reservation_ref }}</code></td>
+            <td><a href="/supervisor/requests/{{ res.request_id }}/timeline">{{ res.request_ref }}</a></td>
+            <td>{{ res.employee_name }}<br><small>{{ res.employee_code }}</small></td>
+            <td><code>{{ res.sku }}</code> ({{ res.size_label }})</td>
+            <td>{{ res.reserved_quantity }}</td>
+            <td><span class="status-badge status-{{ res.status_class }}">{{ res.reservation_status }}</span></td>
+            <td><small>{{ res.reserved_at }}</small></td>
+            <td><small>{{ res.expires_at }}</small><br><strong>{{ res.remaining_duration }}</strong></td>
+            <td>
+              {% if res.is_active %}
+                <form method="post" action="/supervisor/uniform-processing/{{ res.request_id }}/issue" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn-primary">Issue</button>
+                </form>
+                <form method="post" action="/supervisor/reservations/{{ res.id }}/release" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input name="reason" placeholder="Release reason" required style="width:120px;">
+                  <button type="submit" class="btn-danger">Release</button>
+                </form>
+              {% else %}
+                <small>{{ res.release_reason or '—' }}</small>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="9">No stock reservations found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

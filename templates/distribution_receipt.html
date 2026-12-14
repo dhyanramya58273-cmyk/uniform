@@ -1,0 +1,37 @@
+{% extends base_template %}
+{% block title %}Distribution Receipt {{ receipt.receipt_reference }} — UniTrack 2.0{% endblock %}
+
+{% block content %}
+<section class="card" id="printable-receipt" style="max-width:720px;margin:0 auto;padding:28px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f2744;padding-bottom:14px;margin-bottom:18px;">
+    <div>
+      <h1 style="margin:0;color:#0f2744;">UniTrack 2.0 — Distribution Receipt</h1>
+      <p style="margin:4px 0 0;color:#475569;">Industrial Uniform Inventory &amp; Distribution Management</p>
+    </div>
+    <div style="text-align:right;">
+      <strong style="font-size:16px;color:#0d9488;">{{ receipt.receipt_reference }}</strong><br>
+      <small>Status: Issued</small>
+    </div>
+  </div>
+
+  <table style="width:100%;border-collapse:collapse;margin-bottom:18px;">
+    <tbody>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>Employee Name</strong></td><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">{{ receipt.employee_name }}</td></tr>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>Employee Code</strong></td><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">{{ receipt.employee_code }}</td></tr>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>Department</strong></td><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">{{ receipt.department_name }}</td></tr>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>Request Reference</strong></td><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">REQ-{{ "%03d"|format(receipt.request_id) }}</td></tr>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>Uniform Product</strong></td><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">{{ receipt.product_name }}</td></tr>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>Variant SKU &amp; Size</strong></td><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><code>{{ receipt.sku }}</code> — Size {{ receipt.size_label }}</td></tr>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>Quantity Issued</strong></td><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">{{ receipt.quantity }}</td></tr>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>Issuing Supervisor / Admin</strong></td><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">{{ receipt.issuer_name }}</td></tr>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>Distribution Method</strong></td><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">{{ receipt.issuance_method }}</td></tr>
+      <tr><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;"><strong>Issued Timestamp</strong></td><td style="padding:8px 0;border-bottom:1px solid #e2e8f0;">{{ receipt.issued_at }}</td></tr>
+    </tbody>
+  </table>
+
+  <div style="display:flex;gap:12px;">
+    <button type="button" onclick="window.print()" style="background:#0f2744;color:#fff;border:none;padding:8px 16px;border-radius:6px;cursor:pointer;">Print Receipt</button>
+    <a href="{{ back_url }}" style="background:#e2e8f0;color:#0f2744;padding:8px 16px;border-radius:6px;text-decoration:none;">Back</a>
+  </div>
+</section>
+{% endblock %}

@@ -1,34 +1,109 @@
 {% extends "supervisor_base.html" %}
 {% set active_page = "uniforms" %}
-{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_uniforms.css') }}">{% endblock %}
+{% block extra_css %}
+<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_portal.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_uniforms.css') }}">
+{% endblock %}
 {% block content %}
 <div id="supervisor-uniforms-page" class="supervisor-uniforms-page">
-  <div class="page-header-row"><div><h1 id="supervisor-uniforms-title">Uniforms</h1><p id="supervisor-uniforms-subtitle">Manage uniform inventory.</p></div><a id="add-uniform-btn" class="btn-add-uniform" href="/supervisor/uniforms/add">Add Uniform</a></div>
-  {% for category, message in get_flashed_messages(with_categories=true) %}<div class="message {{ category }}">{{ message }}</div>{% endfor %}
+  <div class="page-header-row">
+    <div>
+      <h1 id="supervisor-uniforms-title">Inventory Control Centre</h1>
+      <p id="supervisor-uniforms-subtitle">Physical, reserved, and net available stock with intelligent reorder recommendations.</p>
+    </div>
+    <a id="add-uniform-btn" class="btn-add-uniform" href="/supervisor/uniforms/add">+ Add Product</a>
+  </div>
+
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="message {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  {% if metrics %}
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-label">Physical Stock</div><div class="stat-value" style="color:#1d4ed8;">{{ metrics.total_physical }}</div></div>
+    <div class="stat-card"><div class="stat-label">Reserved Stock</div><div class="stat-value" style="color:#b45309;">{{ metrics.total_reserved }}</div></div>
+    <div class="stat-card"><div class="stat-label">Available Stock</div><div class="stat-value" style="color:#0f766e;">{{ metrics.total_available }}</div></div>
+    <div class="stat-card"><div class="stat-label">Active Reservations</div><div class="stat-value">{{ metrics.active_reservations }}</div></div>
+    <div class="stat-card"><div class="stat-label">Expiring (&le;48h)</div><div class="stat-value">{{ metrics.expiring_reservations }}</div></div>
+    <div class="stat-card"><div class="stat-label">Low Stock</div><div class="stat-value">{{ metrics.low_stock_count }}</div></div>
+    <div class="stat-card"><div class="stat-label">Out of Stock</div><div class="stat-value">{{ metrics.out_of_stock_count }}</div></div>
+    <div class="stat-card"><div class="stat-label">Reorder Needed</div><div class="stat-value">{{ metrics.reorder_count }}</div></div>
+  </div>
+  {% endif %}
+
   <section id="uniforms-table-section" class="uniforms-table-card">
     <form id="uniforms-filter-form" class="uniforms-filters" method="get">
-      <input id="uniforms-search-input" name="search" placeholder="Search by uniform name or category" value="{{ search }}">
-      <select id="filter-size" name="size" onchange="this.form.submit()"><option value="">All Sizes</option>{% for size in size_options %}<option value="{{ size }}" {% if size_filter == size %}selected{% endif %}>{{ size }}</option>{% endfor %}</select>
-      <select id="filter-status" name="status" onchange="this.form.submit()"><option value="">All Status</option>{% for status in ['Active','Inactive'] %}<option value="{{ status }}" {% if status_filter == status %}selected{% endif %}>{{ status }}</option>{% endfor %}</select>
+      <input id="uniforms-search-input" name="search" placeholder="Search product name, code, or SKU" value="{{ search }}">
+      <select id="filter-category" name="category_id" onchange="this.form.submit()">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if category_id|string == cat.id|string %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+      <select id="filter-size" name="size" onchange="this.form.submit()">
+        <option value="">All Sizes</option>
+        {% for size in size_options %}
+          <option value="{{ size }}" {% if size_filter == size %}selected{% endif %}>{{ size }}</option>
+        {% endfor %}
+      </select>
+      <input id="filter-colour" name="colour" placeholder="Colour" value="{{ colour_filter }}">
+      <select id="filter-availability" name="availability" onchange="this.form.submit()">
+        <option value="">All Availability</option>
+        <option value="in_stock" {% if availability == 'in_stock' %}selected{% endif %}>In Stock</option>
+        <option value="low_stock" {% if availability == 'low_stock' %}selected{% endif %}>Low Stock</option>
+        <option value="out_of_stock" {% if availability == 'out_of_stock' %}selected{% endif %}>Out of Stock</option>
+        <option value="inactive" {% if availability == 'inactive' %}selected{% endif %}>Inactive</option>
+      </select>
+      <button type="submit" class="btn-filter">Filter</button>
     </form>
-    <table id="uniforms-table" class="uniforms-table">
-      <thead><tr><th>Uniform ID</th><th>Uniform Name</th><th>Size</th><th>Category</th><th>Quantity</th><th>Status</th><th>Actions</th></tr></thead>
-      <tbody>
-      {% for uniform in uniforms %}
-        <tr><td>UNI-{{ '%03d' % uniform.id }}</td><td>{{ uniform.uniform_name }}</td><td>{{ uniform.size }}</td><td>{{ uniform.category }}</td><td>{{ uniform.quantity }}</td><td><span class="status-badge status-{{ uniform.status_class }}">{{ uniform.status_label }}</span></td><td><a id="edit-uniform-{{ uniform.id }}-btn" class="btn-action btn-edit" href="/supervisor/uniforms/{{ uniform.id }}/edit">Edit</a><button id="delete-uniform-{{ uniform.id }}-btn" type="button" class="btn-action btn-delete delete-uniform-trigger" data-uniform-id="{{ uniform.id }}">Delete</button></td></tr>
-      {% else %}
-        <tr id="uniforms-empty-row"><td colspan="7">No uniforms found.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+
+    <div class="table-responsive">
+      <table id="uniforms-table" class="uniforms-table">
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Product</th>
+            <th>Category</th>
+            <th>Size / Colour</th>
+            <th>Physical</th>
+            <th>Reserved</th>
+            <th>Available</th>
+            <th>Threshold / Rec. ROP</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+        {% for item in uniforms %}
+          <tr>
+            <td><code>{{ item.sku }}</code></td>
+            <td><strong>{{ item.product_name }}</strong><br><small>{{ item.product_code }}</small></td>
+            <td>{{ item.category_name }}</td>
+            <td>{{ item.size_label }} / {{ item.colour }}</td>
+            <td><span class="status-badge" style="background:#dbeafe;color:#1e40af;">{{ item.on_hand_quantity }}</span></td>
+            <td><span class="status-badge" style="background:#fef3c7;color:#92400e;">{{ item.reserved_quantity }}</span></td>
+            <td><span class="status-badge" style="background:#ccfbf1;color:#0f766e;">{{ item.available_quantity }}</span></td>
+            <td title="{{ item.rop_explanation }}">{{ item.reorder_level }} / <strong>{{ item.recommended_rop }}</strong>{% if item.needs_reorder %} <span class="badge-low">Reorder</span>{% endif %}</td>
+            <td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td>
+            <td>
+              <a id="edit-uniform-{{ item.variant_id }}-btn" class="btn-action btn-edit" href="/supervisor/uniforms/{{ item.variant_id }}/edit">Manage / Stock</a>
+            </td>
+          </tr>
+        {% else %}
+          <tr id="uniforms-empty-row"><td colspan="10">No uniform variants found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    {% if total_pages and total_pages > 1 %}
+      <div class="pagination">
+        {% for p in range(1, total_pages + 1) %}
+          <a href="?page={{ p }}&search={{ search }}&category_id={{ category_id }}&size={{ size_filter }}&colour={{ colour_filter }}&availability={{ availability }}"
+             class="{% if p == page %}active{% endif %}">{{ p }}</a>
+        {% endfor %}
+      </div>
+    {% endif %}
   </section>
-  <div id="delete-modal-overlay" class="delete-modal-overlay is-hidden">
-    <div id="delete-modal" class="delete-modal"><h2 id="delete-modal-title">Delete Uniform</h2><p id="delete-modal-message">Delete this uniform?</p><button id="delete-modal-cancel-btn" type="button" class="btn-modal-cancel">Cancel</button><form id="confirm-delete-uniform-form" method="post"><button id="confirm-delete-btn" type="submit" class="btn-modal-delete">Delete</button></form></div>
-  </div>
 </div>
-<script>
-const overlay=document.getElementById('delete-modal-overlay');
-document.querySelectorAll('.delete-uniform-trigger').forEach(button=>button.addEventListener('click',()=>{document.getElementById('confirm-delete-uniform-form').action='/supervisor/uniforms/'+button.dataset.uniformId+'/delete';overlay.classList.remove('is-hidden')}));
-document.getElementById('delete-modal-cancel-btn').addEventListener('click',()=>overlay.classList.add('is-hidden'));
-</script>
 {% endblock %}

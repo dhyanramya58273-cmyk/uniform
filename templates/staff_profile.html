@@ -1,0 +1,84 @@
+{% extends "staff_base.html" %}
+{% set active_page = "profile" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_portal.css') }}">{% endblock %}
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h1>My Profile</h1>
+    <p>Manage your contact details and category-specific uniform size preferences.</p>
+  </div>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <h2>Employee Information</h2>
+  {% if profile %}
+    <p>
+      <strong>Employee Code:</strong> <code>{{ profile.employee_code }}</code> |
+      <strong>Email:</strong> {{ profile.email }} |
+      <strong>Department:</strong> {{ profile.department_name }} |
+      <strong>Designation:</strong> {{ profile.designation_name }} |
+      <strong>Status:</strong> <span class="status-badge status-{{ profile.employment_status.lower() }}">{{ profile.employment_status }}</span>
+    </p>
+    <form method="post" action="/staff/profile" class="form-grid">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label for="full_name">Full Name</label>
+        <input id="full_name" name="full_name" value="{{ profile.full_name }}" required>
+      </div>
+      <div class="form-group">
+        <label for="phone_number">Phone Number</label>
+        <input id="phone_number" name="phone_number" value="{{ profile.phone_number }}">
+      </div>
+      <div class="form-group" style="justify-content:flex-end;">
+        <button type="submit" class="btn-primary">Update Profile</button>
+      </div>
+    </form>
+  {% else %}
+    <p>No employee profile record found.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>My Uniform Sizes</h2>
+  <p style="color:#475569;font-size:13px;margin-top:0;">Save your preferred size for each uniform category. Changing your preference does not alter existing requests.</p>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Category</th>
+          <th>Current Preference</th>
+          <th>Optional Measurements</th>
+          <th>Select Size</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for sp in size_profiles %}
+          <tr>
+            <td><strong>{{ sp.category_name }}</strong></td>
+            <td>{{ sp.size_label or 'Not set' }}</td>
+            <td>{{ sp.measurements or '—' }}</td>
+            <td>
+              <form method="post" action="/staff/profile/sizes" class="filter-bar" style="margin:0;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="category_id" value="{{ sp.category_id }}">
+                <select name="size_option_id" required>
+                  <option value="">Select size...</option>
+                  {% for opt in category_sizes.get(sp.category_id, []) %}
+                    <option value="{{ opt.id }}" {% if sp.size_option_id == opt.id %}selected{% endif %}>{{ opt.size_label }}</option>
+                  {% endfor %}
+                </select>
+                <input name="measurements" placeholder="Optional measurements" value="{{ sp.measurements }}">
+                <button type="submit" class="btn-secondary">Save</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

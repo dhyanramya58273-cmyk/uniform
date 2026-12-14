@@ -1,0 +1,155 @@
+{% extends "admin_base.html" %}
+{% set active_page = "reports" %}
+{% block content %}
+<div class="page-header-row">
+  <div><h1>Inventory &amp; Reservation Reports</h1><p>Stock utilization, department reservations, reorder points, reconciliation, and transaction history.</p></div>
+</div>
+
+<section class="card">
+  <h2>Reconciliation Status</h2>
+  {% if reconciliation.healthy %}
+    <div class="message success">All 8 inventory &amp; reservation reconciliation checks passed (0 discrepancies).</div>
+  {% else %}
+    <div class="message error">{{ reconciliation.discrepancy_count }} discrepancy(ies) detected:</div>
+    <ul>
+      {% for d in reconciliation.discrepancies %}
+        <li><strong>{{ d.check }}</strong> — {{ d.entity }}: {{ d.detail }}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+</section>
+
+<div class="form-grid">
+  <section class="card">
+    <h2>Stock Utilization by Category</h2>
+    <table class="data-table">
+      <thead><tr><th>Category</th><th>Physical</th><th>Reserved</th><th>Available</th></tr></thead>
+      <tbody>
+        {% for s in stock_util %}
+          <tr><td>{{ s.category }}</td><td>{{ s.physical }}</td><td>{{ s.reserved }}</td><td>{{ s.available }}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+
+  <section class="card">
+    <h2>Reserved Stock by Department</h2>
+    <table class="data-table">
+      <thead><tr><th>Department</th><th>Active Reservations</th><th>Reserved Units</th></tr></thead>
+      <tbody>
+        {% for d in dept_reserved %}
+          <tr><td>{{ d.department }}</td><td>{{ d.count }}</td><td>{{ d.units }}</td></tr>
+        {% else %}
+          <tr><td colspan="3">No active reservations.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Reorder Recommendations</h2>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>SKU</th><th>Product</th><th>Available</th><th>Avg Daily Issue</th><th>Rec. ROP</th><th>Needs Reorder</th><th>Notes</th></tr></thead>
+      <tbody>
+        {% for r in recommendations %}
+          <tr>
+            <td><code>{{ r.sku }}</code></td>
+            <td>{{ r.product_name }} ({{ r.size_label }})</td>
+            <td>{{ r.available_quantity }}</td>
+            <td>{{ r.avg_daily_consumption }}</td>
+            <td><strong>{{ r.recommended_reorder_point }}</strong></td>
+            <td>{{ 'YES' if r.needs_reorder else 'No' }}</td>
+            <td><small>{{ r.explanation }}</small></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Inventory Transaction Ledger</h2>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>SKU</th><th>Type</th><th>Phys &Delta;</th><th>Res &Delta;</th><th>Reason</th><th>Actor</th></tr></thead>
+      <tbody>
+        {% for t in tx_rows %}
+          <tr>
+            <td><small>{{ t.created_at }}</small></td>
+            <td><code>{{ t.sku }}</code></td>
+            <td><strong>{{ t.tx_type }}</strong></td>
+            <td>{{ t.delta }} ({{ t.before }}→{{ t.after }})</td>
+            <td>{{ t.res_delta }} ({{ t.res_before }}→{{ t.res_after }})</td>
+            <td>{{ t.reason }}</td>
+            <td>{{ t.actor }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if total_pages > 1 %}
+    <div class="pagination">
+      {% for p in range(1, total_pages + 1) %}
+        <a href="?page={{ p }}" class="{% if p == page %}active{% endif %}">{{ p }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+
+{% if dist_analytics is defined %}
+<section class="card" id="distribution-analytics-section" style="margin-top:20px;">
+  <h2>Distribution &amp; QR Pass Analytics</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px;">
+    <div class="stat-card"><strong>{{ dist_analytics.total_distributions }}</strong><div>Total Distributions</div></div>
+    <div class="stat-card"><strong>{{ dist_analytics.qr_assisted_distributions }}</strong><div>QR-Assisted</div></div>
+    <div class="stat-card"><strong>{{ dist_analytics.manual_distributions }}</strong><div>Manual Station</div></div>
+    <div class="stat-card"><strong>{{ dist_analytics.active_passes }}</strong><div>Active Passes</div></div>
+    <div class="stat-card"><strong>{{ dist_analytics.expired_passes }}</strong><div>Expired Passes</div></div>
+    <div class="stat-card"><strong>{{ dist_analytics.revoked_passes }}</strong><div>Revoked Passes</div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;">
+    <div>
+      <h3>Department-wise Issuance</h3>
+      <table class="data-table">
+        <thead><tr><th>Department</th><th>Receipts</th><th>Units</th></tr></thead>
+        <tbody>
+          {% for d in dist_analytics.by_department %}
+            <tr><td>{{ d.department }}</td><td>{{ d.receipts }}</td><td>{{ d.units }}</td></tr>
+          {% else %}
+            <tr><td colspan="3">No distributions recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>Size-wise Issuance</h3>
+      <table class="data-table">
+        <thead><tr><th>Size</th><th>Receipts</th><th>Units</th></tr></thead>
+        <tbody>
+          {% for s in dist_analytics.by_size %}
+            <tr><td>{{ s.size }}</td><td>{{ s.receipts }}</td><td>{{ s.units }}</td></tr>
+          {% else %}
+            <tr><td colspan="3">No distributions recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3>Daily Distribution Counts</h3>
+      <table class="data-table">
+        <thead><tr><th>Date</th><th>Receipts</th><th>Units</th></tr></thead>
+        <tbody>
+          {% for day in dist_analytics.daily %}
+            <tr><td>{{ day.date }}</td><td>{{ day.receipts }}</td><td>{{ day.units }}</td></tr>
+          {% else %}
+            <tr><td colspan="3">No distributions recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

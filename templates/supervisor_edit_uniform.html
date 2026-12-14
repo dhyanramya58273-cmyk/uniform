@@ -3,16 +3,122 @@
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_edit_uniform.css') }}">{% endblock %}
 {% block content %}
 <div id="edit-uniform-page" class="edit-uniform-page">
-  <h1 id="edit-uniform-title">Edit Uniform</h1><p id="edit-uniform-subtitle">Update uniform details</p>
-  {% for category, message in get_flashed_messages(with_categories=true) %}<div class="message {{ category }}">{{ message }}</div>{% endfor %}
-  <section class="form-card"><h2 id="edit-uniform-details-title">Uniform Details</h2><p id="edit-uniform-details-subtitle">Edit the uniform information</p>
-  <form id="edit-uniform-form" method="post" novalidate>
-    <div class="form-group"><label for="uniform_name">Uniform Name</label><input id="uniform_name" name="uniform_name" value="{{ uniform.uniform_name }}"></div>
-    <div class="form-group"><label for="size">Size</label><select id="size" name="size"><option value="">Select size</option>{% for value in size_options %}<option value="{{ value }}" {% if uniform.size==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
-    <div class="form-group"><label for="category">Category</label><select id="category" name="category"><option value="">Select category</option>{% for value in category_options %}<option value="{{ value }}" {% if uniform.category==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
-    <div class="form-group"><label for="quantity">Quantity</label><input id="quantity" name="quantity" type="number" value="{{ uniform.quantity }}"></div>
-    <div class="form-group"><label for="status">Status</label><select id="status" name="status"><option value="">Select status</option>{% for value in status_options %}<option value="{{ value }}" {% if uniform.status==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
-    <button id="edit-uniform-submit-btn" class="btn-submit" type="submit">Update Uniform</button><a id="edit-uniform-cancel-btn" class="btn-cancel" href="/supervisor/uniforms">Cancel</a>
-  </form></section>
+  <h1 id="edit-uniform-title">Manage Variant: {{ detail.product_name }} ({{ detail.size_label }})</h1>
+  <p id="edit-uniform-subtitle">SKU: <code>{{ detail.sku }}</code> | Product Code: <code>{{ detail.product_code }}</code></p>
+
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="message {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  <div class="edit-grid">
+    <section class="form-card">
+      <h2>Product & Variant Metadata</h2>
+      <form id="edit-uniform-form" method="post" enctype="multipart/form-data" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label for="product_name">Product Name</label>
+          <input id="product_name" name="product_name" value="{{ detail.product_name }}" required>
+        </div>
+        <div class="form-group">
+          <label for="category_id">Category</label>
+          <select id="category_id" name="category_id">
+            {% for cat in categories %}
+              <option value="{{ cat.id }}" {% if detail.category_id == cat.id %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="sku">SKU</label>
+          <input id="sku" name="sku" value="{{ detail.sku }}" required>
+        </div>
+        <div class="form-group">
+          <label for="colour">Colour</label>
+          <input id="colour" name="colour" value="{{ detail.colour }}">
+        </div>
+        <div class="form-group">
+          <label for="measurement_info">Measurement / Inseam Info</label>
+          <input id="measurement_info" name="measurement_info" value="{{ detail.measurement_info }}">
+        </div>
+        <div class="form-group">
+          <label for="reorder_level">Reorder Level</label>
+          <input id="reorder_level" name="reorder_level" type="number" min="0" value="{{ detail.reorder_level }}">
+        </div>
+        <div class="form-group">
+          <label for="description">Description</label>
+          <textarea id="description" name="description" rows="2">{{ detail.description }}</textarea>
+        </div>
+        <div class="form-group">
+          <label for="image_file">Replace Photo (PNG/JPG/WEBP)</label>
+          <input id="image_file" name="image_file" type="file" accept=".png,.jpg,.jpeg,.webp">
+        </div>
+        <div class="form-group">
+          <label for="image_url">Or Image URL</label>
+          <input id="image_url" name="image_url" value="{{ detail.image_url }}">
+        </div>
+        <div class="form-group">
+          <label for="variant_active">Variant Status</label>
+          <select id="variant_active" name="variant_active">
+            <option value="1" {% if detail.variant_active %}selected{% endif %}>Active</option>
+            <option value="0" {% if not detail.variant_active %}selected{% endif %}>Inactive</option>
+          </select>
+        </div>
+        <button id="edit-uniform-submit-btn" class="btn-submit" type="submit">Update Metadata</button>
+        <a id="edit-uniform-cancel-btn" class="btn-cancel" href="/supervisor/uniforms">Back</a>
+      </form>
+    </section>
+
+    <section class="form-card">
+      <h2>Inventory Operations</h2>
+      <p>On-Hand: <strong>{{ detail.on_hand_quantity }}</strong> | Reserved: <strong>{{ detail.reserved_quantity }}</strong> | Available: <strong>{{ detail.available_quantity }}</strong></p>
+      <form id="stock-adjust-form" method="post" action="/supervisor/uniforms/{{ detail.variant_id }}/stock">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="form-group">
+          <label for="operation">Operation</label>
+          <select id="operation" name="operation">
+            <option value="RESTOCK">Restock (+)</option>
+            <option value="ADJUSTMENT">Inventory Adjustment (+/-)</option>
+            <option value="RETURN">Return (+)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="delta">Quantity Change</label>
+          <input id="delta" name="delta" type="number" required placeholder="e.g., 10 or -2">
+        </div>
+        <div class="form-group">
+          <label for="reason">Audit Reason (required)</label>
+          <input id="reason" name="reason" required placeholder="e.g., Supplier PO #402 / Damaged stock write-off">
+        </div>
+        <button type="submit" class="btn-submit">Record Stock Operation</button>
+      </form>
+
+      <hr>
+      <h2>Add Size / Colour Variant to {{ detail.product_name }}</h2>
+      <form id="add-variant-form" method="post" action="/supervisor/uniforms/product/{{ detail.product_id }}/add-variant">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input type="hidden" name="return_variant_id" value="{{ detail.variant_id }}">
+        <div class="form-group">
+          <label for="new_size_option_id">Size</label>
+          <select id="new_size_option_id" name="size_option_id">
+            {% for s in sizes %}
+              <option value="{{ s.id }}">{{ s.size_label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="new_colour">Colour</label>
+          <input id="new_colour" name="colour" value="{{ detail.colour }}">
+        </div>
+        <div class="form-group">
+          <label for="new_sku">SKU</label>
+          <input id="new_sku" name="sku" placeholder="Auto-generated if blank">
+        </div>
+        <div class="form-group">
+          <label for="new_initial_stock">Initial Stock</label>
+          <input id="new_initial_stock" name="initial_stock" type="number" min="0" value="0">
+        </div>
+        <button type="submit" class="btn-submit">Add Variant</button>
+      </form>
+    </section>
+  </div>
 </div>
 {% endblock %}

@@ -3,16 +3,111 @@
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_add_uniform.css') }}">{% endblock %}
 {% block content %}
 <div id="add-uniform-page" class="add-uniform-page">
-  <h1 id="add-uniform-title">Add Uniform</h1><p id="add-uniform-subtitle">Create a new uniform record</p>
-  {% for category, message in get_flashed_messages(with_categories=true) %}<div class="message {{ category }}">{{ message }}</div>{% endfor %}
-  <section class="form-card"><h2 id="uniform-details-title">Uniform Details</h2><p id="uniform-details-subtitle">Enter the uniform information</p>
-  <form id="add-uniform-form" method="post" novalidate>
-    <div class="form-group"><label for="uniform_name">Uniform Name</label><input id="uniform_name" name="uniform_name" value="{{ form.get('uniform_name','') }}"></div>
-    <div class="form-group"><label for="size">Size</label><select id="size" name="size"><option value="">Select size</option>{% for value in size_options %}<option value="{{ value }}" {% if form.get('size')==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
-    <div class="form-group"><label for="category">Category</label><select id="category" name="category"><option value="">Select category</option>{% for value in category_options %}<option value="{{ value }}" {% if form.get('category')==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
-    <div class="form-group"><label for="quantity">Quantity</label><input id="quantity" name="quantity" type="number" value="{{ form.get('quantity','') }}"></div>
-    <div class="form-group"><label for="status">Status</label><select id="status" name="status"><option value="">Select status</option>{% for value in status_options %}<option value="{{ value }}" {% if form.get('status')==value %}selected{% endif %}>{{ value }}</option>{% endfor %}</select></div>
-    <button id="add-uniform-submit-btn" class="btn-submit" type="submit">Add Uniform</button><a id="add-uniform-cancel-btn" class="btn-cancel" href="/supervisor/uniforms">Cancel</a>
-  </form></section>
+  <h1 id="add-uniform-title">Add Uniform Product</h1>
+  <p id="add-uniform-subtitle">Create a product once and generate one or more size variants with initial stock.</p>
+
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="message {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  <section class="form-card">
+    <form id="add-uniform-form" method="post" enctype="multipart/form-data" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="product_code">Product Code</label>
+          <input id="product_code" name="product_code" placeholder="e.g., SHIRT-HV-01" value="{{ form.get('product_code', '') }}" required>
+        </div>
+        <div class="form-group">
+          <label for="product_name">Product Name</label>
+          <input id="product_name" name="product_name" placeholder="e.g., High-Vis Industrial Shirt" value="{{ form.get('product_name', '') }}" required>
+        </div>
+        <div class="form-group">
+          <label for="category_id">Category</label>
+          <select id="category_id" name="category_id" required>
+            {% for cat in categories %}
+              <option value="{{ cat.id }}" {% if selected_cat_id|string == cat.id|string %}selected{% endif %}>{{ cat.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="colour">Colour</label>
+          <input id="colour" name="colour" placeholder="e.g., Navy / High-Vis Yellow" value="{{ form.get('colour', 'Standard') }}">
+        </div>
+        <div class="form-group">
+          <label for="sku">SKU Prefix (or exact SKU for 1 size)</label>
+          <input id="sku" name="sku" placeholder="Auto-generated if blank" value="{{ form.get('sku', '') }}">
+        </div>
+        <div class="form-group">
+          <label for="measurement_info">Optional Measurement / Inseam Info</label>
+          <input id="measurement_info" name="measurement_info" placeholder="e.g., 32-inch inseam / EN 397" value="{{ form.get('measurement_info', '') }}">
+        </div>
+        <div class="form-group">
+          <label for="initial_stock">Default Initial Stock (per selected size)</label>
+          <input id="initial_stock" name="initial_stock" type="number" min="0" value="{{ form.get('initial_stock', '10') }}">
+        </div>
+        <div class="form-group">
+          <label for="reorder_level">Reorder Threshold</label>
+          <input id="reorder_level" name="reorder_level" type="number" min="0" value="{{ form.get('reorder_level', '5') }}">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="description">Product Description</label>
+        <textarea id="description" name="description" rows="2" placeholder="Fabric, safety rating, usage notes">{{ form.get('description', '') }}</textarea>
+      </div>
+
+      <div class="form-grid">
+        <div class="form-group">
+          <label for="image_file">Product Photo (PNG/JPG/WEBP, max 2MB)</label>
+          <input id="image_file" name="image_file" type="file" accept=".png,.jpg,.jpeg,.webp">
+        </div>
+        <div class="form-group">
+          <label for="image_url">Or Image URL</label>
+          <input id="image_url" name="image_url" placeholder="https://..." value="{{ form.get('image_url', '') }}">
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Select Sizes for This Category</label>
+        <div id="size-checkbox-grid" class="size-checkbox-grid">
+          {% for s in sizes %}
+            <label class="size-chip">
+              <input type="checkbox" name="size_option_ids" value="{{ s.id }}">
+              <span>{{ s.size_label }}</span>
+            </label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="active">Status</label>
+        <select id="active" name="active">
+          <option value="1" {% if form.get('active', '1') == '1' %}selected{% endif %}>Active</option>
+          <option value="0" {% if form.get('active') == '0' %}selected{% endif %}>Inactive</option>
+        </select>
+      </div>
+
+      <div class="form-actions">
+        <button id="add-uniform-submit-btn" class="btn-submit" type="submit">Create Product & Variants</button>
+        <a id="add-uniform-cancel-btn" class="btn-cancel" href="/supervisor/uniforms">Cancel</a>
+      </div>
+    </form>
+  </section>
 </div>
+
+<script>
+const catSelect = document.getElementById('category_id');
+const sizeGrid = document.getElementById('size-checkbox-grid');
+if (catSelect && sizeGrid) {
+  catSelect.addEventListener('change', async () => {
+    const res = await fetch(`/supervisor/api/sizes/${catSelect.value}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    sizeGrid.innerHTML = data.sizes.map(s =>
+      `<label class="size-chip"><input type="checkbox" name="size_option_ids" value="${s.id}"><span>${s.size_label}</span></label>`
+    ).join('');
+  });
+}
+</script>
 {% endblock %}

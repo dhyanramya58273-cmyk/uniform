@@ -1,0 +1,93 @@
+{% extends "supervisor_base.html" %}
+{% set active_page = 'procurement' %}
+{% block title %}Procurement &amp; Receiving — UniTrack 2.0{% endblock %}
+{% block content %}
+<header class="page-header"><h1>Procurement &amp; Goods Receiving</h1></header>
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="alert alert-{{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card" style="margin-bottom:20px;">
+  <h2>Reorder Recommendations (Incoming-Aware)</h2>
+  <table class="data-table">
+    <thead><tr><th>SKU</th><th>Product</th><th>Available</th><th>Reserved</th><th>Incoming PO</th><th>ROP</th><th>Suggested Qty</th></tr></thead>
+    <tbody>
+      {% for r in recommendations %}
+        <tr>
+          <td><code>{{ r.sku }}</code></td>
+          <td>{{ r.product_name }} ({{ r.size_label }})</td>
+          <td>{{ r.available_quantity }}</td>
+          <td>{{ r.reserved_quantity }}</td>
+          <td>{{ r.incoming_quantity }}</td>
+          <td>{{ r.recommended_reorder_point }}</td>
+          <td>{% if r.needs_reorder %}<strong>{{ r.suggested_replenishment if r.suggested_replenishment is not none else 'Reorder Needed' }}</strong>{% else %}OK{% endif %}</td>
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" style="margin-bottom:20px;padding:16px;">
+  <h2>Create Draft Purchase Order</h2>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create_po">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;">
+      <div><label>Supplier</label><select name="supplier_id" required>{% for s in suppliers %}<option value="{{ s.id }}">{{ s.supplier_name }}</option>{% endfor %}</select></div>
+      <div><label>Variant</label><select name="variant_id" required>{% for sp in supplier_products %}<option value="{{ sp.variant_id }}">{{ sp.product_name }} ({{ sp.size_label }} — {{ sp.sku }})</option>{% endfor %}</select></div>
+      <div><label>Qty</label><input name="ordered_quantity" type="number" min="1" value="10" required></div>
+      <div><label>Unit Price (INR)</label><input name="unit_price" type="number" step="0.01" min="0" value="500.00" required></div>
+      <div><label>Tax %</label><input name="tax_rate" type="number" step="0.01" min="0" value="5"></div>
+    </div>
+    <label style="display:block;margin:10px 0;"><input type="checkbox" name="submit_for_approval" value="1"> Submit immediately for Administrator approval</label>
+    <button type="submit" class="btn btn-primary">Create Purchase Order</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Purchase Orders &amp; Goods Receiving</h2>
+  {% for po in purchase_orders %}
+    <div style="border:1px solid #cbd5e1;border-radius:8px;padding:14px;margin-bottom:14px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong>{{ po.po_number }} — {{ po.supplier_name }} ({{ po.currency }} {{ po.total_amount }})</strong>
+        <span>Status: <strong>{{ po.status }}</strong></span>
+      </div>
+      <div style="margin:8px 0;">
+        {% if po.status == 'Draft' %}
+          <form method="post" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="po_id" value="{{ po.id }}"><button name="action" value="Pending Approval" type="submit">Submit for Approval</button></form>
+        {% elif po.status == 'Approved' %}
+          <form method="post" style="display:inline;"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="po_id" value="{{ po.id }}"><button name="action" value="Ordered" type="submit">Mark as Ordered</button></form>
+        {% endif %}
+      </div>
+      <table class="data-table">
+        <thead><tr><th>SKU</th><th>Ordered</th><th>Received</th><th>Remaining</th><th>Receive Goods</th></tr></thead>
+        <tbody>
+          {% for it in po['items'] %}
+            <tr>
+              <td><code>{{ it.sku }}</code></td>
+              <td>{{ it.ordered_quantity }}</td>
+              <td>{{ it.received_quantity }}</td>
+              <td>{{ it.remaining_quantity }}</td>
+              <td>
+                {% if po.status in ('Approved', 'Ordered', 'Partially Received') and it.remaining_quantity > 0 %}
+                  <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="receive_item">
+                    <input type="hidden" name="po_id" value="{{ po.id }}">
+                    <input type="hidden" name="po_item_id" value="{{ it.id }}">
+                    <input name="delivered_quantity" type="number" min="1" placeholder="Deliv" style="width:70px;" required>
+                    <input name="accepted_quantity" type="number" min="0" placeholder="Acc" style="width:70px;" required>
+                    <input name="rejected_quantity" type="number" min="0" value="0" placeholder="Rej" style="width:70px;" required>
+                    <input name="inspection_notes" type="text" placeholder="Notes">
+                    <button type="submit">Record Receipt</button>
+                  </form>
+                {% else %}—{% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}<p>No purchase orders yet.</p>{% endfor %}
+</section>
+{% endblock %}

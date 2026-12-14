@@ -9,11 +9,17 @@
   <main class="login-card">
     <div class="shirt-icon" aria-hidden="true">👕</div>
     <h1>Uniform Distribution</h1>
-    <p>Login to access your dashboard</p>
+    {% if demo_mode %}
+      <p>Administrator Demonstration Mode — Sign in with Administrator credentials</p>
+    {% else %}
+      <p>Login to access your dashboard</p>
+    {% endif %}
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="message {{ category }}">{{ message|safe }}</div>
     {% endfor %}
     <form id="login-form" method="post" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next_ws" value="{{ next_ws or 'admin' }}">
       <div class="form-group">
         <label for="email">Email</label>
         <input id="email" name="email" type="email" value="{{ request.form.get('email','') }}">
@@ -24,7 +30,11 @@
       </div>
       <button id="login-submit-btn" class="btn-login" type="submit">Login</button>
     </form>
-    <p>Don't have an account? <a id="register-link" href="/register">Register here</a></p>
+    {% if demo_mode %}
+      <p><a id="back-workspaces-link" href="/workspaces">&larr; Back to Workspace Selection</a></p>
+    {% else %}
+      <p>Don't have an account? <a id="register-link" href="/register">Register here</a></p>
+    {% endif %}
   </main>
 </body>
 </html>

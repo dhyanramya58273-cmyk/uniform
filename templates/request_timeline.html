@@ -1,0 +1,41 @@
+{% extends base_template %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_portal.css') }}">{% endblock %}
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h1>Request Timeline: {{ timeline.request_id }}</h1>
+    <p>{{ timeline.product_name }} ({{ timeline.size_label }}) x{{ timeline.quantity_requested }} | Employee: {{ timeline.employee_name }} (<code>{{ timeline.employee_code }}</code>)</p>
+  </div>
+  <a href="{{ back_url }}" class="btn-neutral">Back</a>
+</div>
+
+<section class="card">
+  <p>
+    <strong>Current Status:</strong> <span class="status-badge status-{{ timeline.status.lower().replace(' ', '-') }}">{{ timeline.status }}</span> |
+    <strong>Submitted:</strong> {{ timeline.request_date }} |
+    <strong>Issued Date:</strong> {{ timeline.issued_date }}
+  </p>
+  {% if timeline.rejection_reason %}
+    <div class="message error"><strong>Rejection Reason:</strong> {{ timeline.rejection_reason }}</div>
+  {% endif %}
+
+  <h2>Status History</h2>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Timestamp</th><th>Transition</th><th>Changed By</th><th>Remarks</th></tr></thead>
+      <tbody>
+        {% for ev in timeline.events %}
+          <tr>
+            <td>{{ ev.changed_at }}</td>
+            <td>{{ ev.previous_status }} → <strong>{{ ev.new_status }}</strong></td>
+            <td>{{ ev.changed_by }}</td>
+            <td>{{ ev.remarks }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4">No timeline events recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

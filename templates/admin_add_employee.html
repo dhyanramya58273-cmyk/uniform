@@ -1,0 +1,99 @@
+{% extends "admin_base.html" %}
+{% set active_page = "employees" %}
+{% block content %}
+<div class="page-header-row">
+  <div><h1>Add Employee</h1><p>Create a new employee and linked user account.</p></div>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <form method="post" novalidate>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-grid">
+      <div class="form-group">
+        <label for="employee_code">Employee Code</label>
+        <input id="employee_code" name="employee_code" value="{{ form.get('employee_code', '') }}" required>
+      </div>
+      <div class="form-group">
+        <label for="full_name">Full Name</label>
+        <input id="full_name" name="full_name" value="{{ form.get('full_name', '') }}" required>
+      </div>
+      <div class="form-group">
+        <label for="email">Email Address</label>
+        <input id="email" name="email" type="email" value="{{ form.get('email', '') }}" required>
+      </div>
+      <div class="form-group">
+        <label for="password">Initial Password (min 8 chars)</label>
+        <input id="password" name="password" type="password" required>
+      </div>
+      <div class="form-group">
+        <label for="role">Role</label>
+        <select id="role" name="role">
+          {% for r in role_options %}
+            <option value="{{ r }}" {% if form.get('role', 'Staff Member') == r %}selected{% endif %}>{{ r }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="employment_type">Employment Type</label>
+        <select id="employment_type" name="employment_type">
+          {% for t in type_options %}
+            <option value="{{ t }}" {% if form.get('employment_type', 'Permanent') == t %}selected{% endif %}>{{ t }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="department_id">Department</label>
+        <select id="department_id" name="department_id">
+          <option value="">Select department</option>
+          {% for d in departments %}
+            <option value="{{ d.id }}" {% if form.get('department_id')|string == d.id|string %}selected{% endif %}>{{ d.department_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="designation_id">Designation</label>
+        <select id="designation_id" name="designation_id">
+          <option value="">Select designation</option>
+          {% for ds in designations %}
+            <option value="{{ ds.id }}" {% if form.get('designation_id')|string == ds.id|string %}selected{% endif %}>{{ ds.designation_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="phone_number">Phone Number (optional)</label>
+        <input id="phone_number" name="phone_number" value="{{ form.get('phone_number', '') }}">
+      </div>
+      <div class="form-group">
+        <label for="joining_date">Joining Date</label>
+        <input id="joining_date" name="joining_date" type="date" value="{{ form.get('joining_date', '') }}">
+      </div>
+    </div>
+    <button type="submit" class="btn-primary">Create Employee</button>
+    <a href="/admin/employees" class="btn-neutral">Cancel</a>
+  </form>
+</section>
+
+<script>
+const deptSel = document.getElementById('department_id');
+const desigSel = document.getElementById('designation_id');
+if (deptSel && desigSel) {
+  deptSel.addEventListener('change', async () => {
+    desigSel.innerHTML = '<option value="">Select designation</option>';
+    if (!deptSel.value) return;
+    const res = await fetch(`/admin/api/designations/${deptSel.value}`);
+    if (!res.ok) return;
+    const data = await res.json();
+    data.designations.forEach(d => {
+      const opt = document.createElement('option');
+      opt.value = d.id;
+      opt.textContent = d.designation_name;
+      desigSel.appendChild(opt);
+    });
+  });
+}
+</script>
+{% endblock %}

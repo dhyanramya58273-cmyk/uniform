@@ -1,0 +1,47 @@
+{% extends "admin_base.html" %}
+{% set active_page = "exceptions" %}
+{% block content %}
+<div class="page-header-row">
+  <div><h1>Uniform Exception Requests</h1><p>Authorize or reject special allocation and replacement requests.</p></div>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Employee</th><th>Product / Size</th><th>Qty</th><th>Type</th><th>Reason</th><th>Status</th><th>Decision</th></tr></thead>
+      <tbody>
+        {% for ex in exceptions %}
+          <tr>
+            <td>EXC-{{ '%03d' % ex.id }}</td>
+            <td>{{ ex.employee_name }} (<code>{{ ex.employee_code }}</code>)</td>
+            <td>{{ ex.product_name }} ({{ ex.size_label }})</td>
+            <td>{{ ex.requested_quantity }}</td>
+            <td>{{ ex.exception_type }}</td>
+            <td>{{ ex.reason }}</td>
+            <td><span class="status-badge status-{{ ex.status.lower() }}">{{ ex.status }}</span></td>
+            <td>
+              {% if ex.status == 'Pending' %}
+                <form method="post" class="filter-bar" style="margin:0;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="exception_id" value="{{ ex.id }}">
+                  <input name="review_notes" placeholder="Review notes" style="min-width:130px;">
+                  <button type="submit" name="decision" value="Approved" class="btn-primary">Approve</button>
+                  <button type="submit" name="decision" value="Rejected" class="btn-danger">Reject</button>
+                </form>
+              {% else %}
+                {{ ex.review_notes or '—' }}
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8">No exception requests found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -14,7 +14,12 @@
         <li><a id="nav-staff-dashboard" href="/staff/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a></li>
         <li><a id="nav-staff-browse-uniforms" href="/staff/browse-uniforms" class="{% if active_page == 'browse' %}active{% endif %}">Browse Uniforms</a></li>
         <li><a id="nav-staff-my-requests" href="/staff/my-requests" class="{% if active_page == 'requests' %}active{% endif %}">My Requests</a></li>
+        <li><a id="nav-staff-collection-passes" href="/staff/collection-passes" class="{% if active_page == 'passes' %}active{% endif %}">Collection Passes</a></li>
+        <li><a id="nav-staff-returns-exchanges" href="/staff/returns-exchanges" class="{% if active_page == 'returns_exchanges' %}active{% endif %}">Returns &amp; Exchanges</a></li>
+        <li><a id="nav-staff-exceptions" href="/staff/exceptions" class="{% if active_page == 'exceptions' %}active{% endif %}">Exceptions</a></li>
         <li><a id="nav-staff-history" href="/staff/history" class="{% if active_page == 'history' %}active{% endif %}">History</a></li>
+        <li><a id="nav-staff-notifications" href="/staff/notifications" class="{% if active_page == 'notifications' %}active{% endif %}">🔔 Notifications ({{ unread_notifications_count }})</a></li>
+        <li><a id="nav-staff-profile" href="/staff/profile" class="{% if active_page == 'profile' %}active{% endif %}">My Profile</a></li>
       </ul>
     </nav>
     <div class="user-profile">
@@ -23,6 +28,6 @@
       <a id="staff-logout-link" class="logout-link" href="/logout">Logout</a>
     </div>
   </aside>
-  <main class="main-content">{% block content %}{% endblock %}</main>
+  <main class="main-content">{% include '_workspace_header.html' %}{% block content %}{% endblock %}</main>
 </body>
 </html>

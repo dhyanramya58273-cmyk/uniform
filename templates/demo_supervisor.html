@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Store Manager Demo — UniTrack 2.0</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+</head>
+<body class="portal-page">
+  <aside class="sidebar">
+    <div class="brand">📦 <strong>Store Manager (Demo)</strong></div>
+    <nav class="nav-menu">
+      <ul>
+        <li><a href="/demo/supervisor" class="active">Demo Dashboard</a></li>
+        <li><a href="/demo/staff/select">Switch to Staff Member</a></li>
+        <li><a href="/workspaces">Switch Role</a></li>
+      </ul>
+    </nav>
+    <div class="user-profile">
+      <div class="avatar">M</div>
+      <div><strong>Store Manager</strong><div>Sandbox Mode</div></div>
+      <a class="logout-link" href="/workspaces">Exit Demo</a>
+    </div>
+  </aside>
+  <main class="main-content">
+    <header style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;background:#0f2744;color:#fff;padding:12px 18px;border-radius:10px;margin-bottom:18px;">
+      <div>
+        <span style="background:#0d9488;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;">DEMONSTRATION SANDBOX</span>
+        <span style="margin-left:10px;font-size:13px;color:#cbd5e1;">Isolated sample data — production Supabase records are protected.</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <form method="post" action="/demo/supervisor/action" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="action" value="reset">
+          <button type="submit" style="background:#334155;color:#fff;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;font-size:12px;">Reset Sandbox</button>
+        </form>
+        <a id="demo-switch-role-btn" href="/workspaces" style="background:#0d9488;color:#fff;padding:6px 12px;border-radius:6px;text-decoration:none;font-size:12px;font-weight:600;">Switch Role</a>
+      </div>
+    </header>
+
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="alert alert-{{ category }}">{{ message }}</div>
+    {% endfor %}
+
+    <h1>Store Manager Demonstration Dashboard</h1>
+    <section class="card" style="margin-bottom:18px;">
+      <h2>Sample Inventory &amp; Reservations</h2>
+      <table class="data-table">
+        <thead><tr><th>SKU</th><th>Uniform</th><th>Size</th><th>On Hand</th><th>Reserved</th><th>Available</th></tr></thead>
+        <tbody>
+          {% for i in inventory %}
+            <tr>
+              <td><code>{{ i.sku }}</code></td>
+              <td>{{ i.name }}</td>
+              <td>{{ i.size }}</td>
+              <td>{{ i.on_hand }}</td>
+              <td>{{ i.reserved }}</td>
+              <td><strong>{{ i.on_hand - i.reserved }}</strong></td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+
+    <section class="card">
+      <h2>Sample Uniform Requests</h2>
+      <table class="data-table">
+        <thead><tr><th>Ref</th><th>Employee</th><th>Item</th><th>Qty</th><th>Status</th><th>Action</th></tr></thead>
+        <tbody>
+          {% for r in requests %}
+            <tr>
+              <td><strong>DEMO-{{ r.id }}</strong></td>
+              <td>{{ r.employee_name }}</td>
+              <td>{{ r.product }}</td>
+              <td>{{ r.qty }}</td>
+              <td><strong>{{ r.status }}</strong>{% if r.pass_ref %}<br><small><code>{{ r.pass_ref }}</code></small>{% endif %}</td>
+              <td>
+                {% if r.status == 'Pending' %}
+                  <form method="post" action="/demo/supervisor/action" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="approve">
+                    <input type="hidden" name="request_id" value="{{ r.id }}">
+                    <button type="submit" style="background:#0d9488;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;">Approve &amp; Reserve</button>
+                  </form>
+                {% elif r.status == 'Approved' %}
+                  <form method="post" action="/demo/supervisor/action" style="margin:0;">
+                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                    <input type="hidden" name="action" value="issue">
+                    <input type="hidden" name="request_id" value="{{ r.id }}">
+                    <button type="submit" style="background:#0f2744;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;">Confirm Issuance</button>
+                  </form>
+                {% else %}
+                  <small>Issued</small>
+                {% endif %}
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </section>
+  </main>
+</body>
+</html>

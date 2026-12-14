@@ -1,0 +1,40 @@
+{% extends "admin_base.html" %}
+{% set active_page = "dashboard" %}
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h1>Administrator Dashboard</h1>
+    <p>Organization workforce, department, and profile overview.</p>
+  </div>
+  <a href="/admin/employees/add" class="btn-primary">+ Add Employee</a>
+</div>
+
+<div class="stats-grid">
+  <div class="stat-card"><div class="stat-label">Total Employees</div><div class="stat-value">{{ stats.total_employees }}</div></div>
+  <div class="stat-card"><div class="stat-label">Active Employees</div><div class="stat-value">{{ stats.active_employees }}</div></div>
+  <div class="stat-card"><div class="stat-label">Inactive Employees</div><div class="stat-value">{{ stats.inactive_employees }}</div></div>
+  <div class="stat-card"><div class="stat-label">Suspended Employees</div><div class="stat-value">{{ stats.suspended_employees }}</div></div>
+  <div class="stat-card"><div class="stat-label">Active Departments</div><div class="stat-value">{{ stats.total_departments }}</div></div>
+  <div class="stat-card"><div class="stat-label">Store Supervisors</div><div class="stat-value">{{ stats.total_supervisors }}</div></div>
+  <div class="stat-card"><div class="stat-label">Incomplete Profiles</div><div class="stat-value">{{ stats.incomplete_size_profiles }}</div></div>
+  <div class="stat-card"><div class="stat-label">Active Policies</div><div class="stat-value">{{ stats.active_policies }}</div></div>
+  <div class="stat-card"><div class="stat-label">Pending Exceptions</div><div class="stat-value">{{ stats.pending_exceptions }}</div></div>
+  <div class="stat-card"><div class="stat-label">No Policy Assigned</div><div class="stat-value">{{ stats.employees_without_policies }}</div></div>
+</div>
+
+<section class="card">
+  <h2>Department-Wise Employee Distribution</h2>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Department</th><th>Employees</th></tr></thead>
+      <tbody>
+        {% for d in stats.department_distribution %}
+          <tr><td>{{ d.department_name }}</td><td>{{ d.employee_count }}</td></tr>
+        {% else %}
+          <tr><td colspan="2">No departments found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

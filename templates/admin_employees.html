@@ -1,0 +1,91 @@
+{% extends "admin_base.html" %}
+{% set active_page = "employees" %}
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h1>Employee Directory</h1>
+    <p>Search, filter, and manage employee records and account statuses.</p>
+  </div>
+  <a id="add-employee-btn" href="/admin/employees/add" class="btn-primary">+ Add Employee</a>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <form method="get" class="filter-bar">
+    <input name="search" placeholder="Search name or code" value="{{ search }}">
+    <select name="department_id" onchange="this.form.submit()">
+      <option value="">All Departments</option>
+      {% for d in departments %}
+        <option value="{{ d.id }}" {% if department_id|string == d.id|string %}selected{% endif %}>{{ d.department_name }}</option>
+      {% endfor %}
+    </select>
+    <select name="designation_id" onchange="this.form.submit()">
+      <option value="">All Designations</option>
+      {% for ds in designations %}
+        <option value="{{ ds.id }}" {% if designation_id|string == ds.id|string %}selected{% endif %}>{{ ds.designation_name }}</option>
+      {% endfor %}
+    </select>
+    <select name="status" onchange="this.form.submit()">
+      <option value="">All Statuses</option>
+      {% for s in status_options %}
+        <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s }}</option>
+      {% endfor %}
+    </select>
+    <select name="employment_type" onchange="this.form.submit()">
+      <option value="">All Types</option>
+      {% for t in type_options %}
+        <option value="{{ t }}" {% if emp_type == t %}selected{% endif %}>{{ t }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="btn-secondary">Filter</button>
+  </form>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Code</th>
+          <th>Full Name</th>
+          <th>Department</th>
+          <th>Designation</th>
+          <th>Role</th>
+          <th>Type</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for emp in directory["items"] %}
+          <tr>
+            <td><code>{{ emp.employee_code }}</code></td>
+            <td><strong>{{ emp.full_name }}</strong></td>
+            <td>{{ emp.department_name }}</td>
+            <td>{{ emp.designation_name }}</td>
+            <td>{{ emp.role }}</td>
+            <td>{{ emp.employment_type }}</td>
+            <td><span class="status-badge status-{{ emp.status_class }}">{{ emp.employment_status }}</span></td>
+            <td>
+              <a href="/admin/employees/{{ emp.id }}/details" class="btn-neutral">Details</a>
+              <a href="/admin/employees/{{ emp.id }}/edit" class="btn-secondary">Edit</a>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="8">No employees matched your filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if directory.total_pages > 1 %}
+    <div class="pagination">
+      {% for p in range(1, directory.total_pages + 1) %}
+        <a href="?page={{ p }}&search={{ search }}&department_id={{ department_id }}&designation_id={{ designation_id }}&status={{ status_filter }}&employment_type={{ emp_type }}"
+           class="{% if p == directory.page %}active{% endif %}">{{ p }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

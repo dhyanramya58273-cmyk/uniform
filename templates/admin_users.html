@@ -1,0 +1,26 @@
+{% extends "admin_base.html" %}
+{% set active_page = "users" %}
+{% block content %}
+<div class="page-header-row">
+  <div><h1>Users &amp; Roles</h1><p>System user accounts and assigned access roles.</p></div>
+</div>
+<section class="card">
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Employee Code</th><th>Role</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>{{ u.user_id }}</td>
+            <td><strong>{{ u.name }}</strong></td>
+            <td>{{ u.email }}</td>
+            <td><code>{{ u.employee_code }}</code></td>
+            <td>{{ u.role }}</td>
+            <td><span class="status-badge status-{{ u.employment_status.lower() }}">{{ u.employment_status }}</span></td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

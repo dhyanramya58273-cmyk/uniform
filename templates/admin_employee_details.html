@@ -1,0 +1,66 @@
+{% extends "admin_base.html" %}
+{% set active_page = "employees" %}
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h1>{{ detail.full_name }} (<code>{{ detail.employee_code }}</code>)</h1>
+    <p>{{ detail.email }} | Role: <strong>{{ detail.role }}</strong></p>
+  </div>
+  <div>
+    <a href="/admin/employees/{{ detail.id }}/edit" class="btn-secondary">Edit Employee</a>
+    <a href="/admin/employees" class="btn-neutral">Back to Directory</a>
+  </div>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <h2>Employment Details</h2>
+  <p>
+    <strong>Department:</strong> {{ detail.department_name }} |
+    <strong>Designation:</strong> {{ detail.designation_name }} |
+    <strong>Type:</strong> {{ detail.employment_type }} |
+    <strong>Phone:</strong> {{ detail.phone_number or '—' }} |
+    <strong>Joined:</strong> {{ detail.joining_date or '—' }} |
+    <strong>Status:</strong> <span class="status-badge status-{{ detail.employment_status.lower() }}">{{ detail.employment_status }}</span>
+  </p>
+
+  <form method="post" action="/admin/employees/{{ detail.id }}/status" onsubmit="return confirm('Confirm status change?');">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="filter-bar">
+      <select name="new_status" required>
+        <option value="">Change status...</option>
+        <option value="Active">Activate</option>
+        <option value="Suspended">Suspend</option>
+        <option value="Inactive">Deactivate</option>
+      </select>
+      <input name="reason" placeholder="Reason (required for Suspend/Deactivate)" style="min-width:280px;">
+      <button type="submit" class="btn-danger">Update Status</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Employment Status History</h2>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Previous</th><th>New</th><th>Changed By</th><th>Reason</th></tr></thead>
+      <tbody>
+        {% for h in history %}
+          <tr>
+            <td>{{ h.changed_at }}</td>
+            <td>{{ h.previous_status }}</td>
+            <td><span class="status-badge status-{{ h.new_status.lower() }}">{{ h.new_status }}</span></td>
+            <td>{{ h.changed_by }}</td>
+            <td>{{ h.reason }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5">No status changes recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

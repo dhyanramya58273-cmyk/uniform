@@ -1,0 +1,54 @@
+{% extends "admin_base.html" %}
+{% set active_page = "designations" %}
+{% block content %}
+<div class="page-header-row">
+  <div><h1>Designations</h1><p>Manage job designations linked to departments.</p></div>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <h2>Add Designation</h2>
+  <form method="post" class="filter-bar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create">
+    <select name="department_id" required>
+      <option value="">Select department</option>
+      {% for d in departments %}
+        <option value="{{ d.id }}">{{ d.department_name }}</option>
+      {% endfor %}
+    </select>
+    <input name="designation_name" placeholder="Designation Name" required>
+    <button type="submit" class="btn-primary">+ Add Designation</button>
+  </form>
+</section>
+
+<section class="card">
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Department</th><th>Designation</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for ds in designations %}
+          <tr>
+            <td>{{ ds.department_name }}</td>
+            <td><strong>{{ ds.designation_name }}</strong></td>
+            <td><span class="status-badge status-{{ 'active' if ds.is_active else 'inactive' }}">{{ 'Active' if ds.is_active else 'Inactive' }}</span></td>
+            <td>
+              <form method="post" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="toggle">
+                <input type="hidden" name="designation_id" value="{{ ds.id }}">
+                <button type="submit" class="btn-neutral">{{ 'Deactivate' if ds.is_active else 'Activate' }}</button>
+              </form>
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4">No designations found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

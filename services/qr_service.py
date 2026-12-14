@@ -1,0 +1,484 @@
+import base64
+import hashlib
+import io
+import secrets
+from datetime import datetime, timedelta, timezone
+
+import qrcode
+from PIL import Image
+from sqlalchemy import text
+
+from models import db, fetch_records
+
+
+def _hash_token(raw_token):
+    cleaned = (raw_token or "").strip()
+    if not cleaned:
+        return ""
+    return hashlib.sha256(cleaned.encode("utf-8")).hexdigest()
+
+
+def render_qr_png_bytes(payload_text):
+    """Generate a QR code PNG locally in memory without any external network call."""
+    qr = qrcode.QRCode(
+        version=None,
+        error_correction=qrcode.constants.ERROR_CORRECT_M,
+        box_size=8,
+        border=4,
+    )
+    qr.add_data(payload_text)
+    qr.make(fit=True)
+    img = qr.make_image(fill_color="#0f2744", back_color="#ffffff").convert("RGB")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def render_qr_data_uri(payload_text):
+    raw = render_qr_png_bytes(payload_text)
+    return "data:image/png;base64," + base64.b64encode(raw).decode("ascii")
+
+
+def decode_qr_image_bytes(image_bytes):
+    """Decode a QR code locally from uploaded PNG/JPEG bytes using OpenCV."""
+    if not image_bytes:
+        return None
+    try:
+        import cv2
+        import numpy as np
+    except ImportError:
+        return None
+    arr = np.frombuffer(image_bytes, dtype=np.uint8)
+    img = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if img is None:
+        try:
+            pil_img = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+            img = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+        except Exception:
+            return None
+
+    detector = cv2.QRCodeDetector()
+    data, _, _ = detector.detectAndDecode(img)
+    if data:
+        return data.strip()
+
+    # Retry with border padding for tightly cropped QR images
+    padded = cv2.copyMakeBorder(img, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=[255, 255, 255])
+    data2, _, _ = detector.detectAndDecode(padded)
+    return data2.strip() if data2 else None
+
+
+def generate_collection_pass(request_id, actor_user_id, expected_owner_user_id=None):
+    """
+    Generate (or safely regenerate) a single-use collection pass for an Approved request
+    with an Active, unexpired stock reservation. Returns (ok, message, pass_payload_dict).
+    """
+    req_id = int(request_id)
+    try:
+        req = db.session.execute(
+            text(
+                """
+                SELECT ur.id, ur.user_id, ur.variant_id, COALESCE(ur.quantity_requested, 1) AS qty_req,
+                       ur.status, e.id AS employee_id, COALESCE(u.is_active, TRUE) AS user_active,
+                       e.employment_status
+                FROM uniform_requests ur
+                JOIN users u ON u.id = ur.user_id
+                LEFT JOIN employees e ON e.user_id = u.id
+                WHERE ur.id = :rid
+                FOR UPDATE OF ur
+                """
+            ),
+            {"rid": req_id},
+        ).mappings().first()
+
+        if not req:
+            db.session.rollback()
+            return False, "Uniform request not found.", None
+        if expected_owner_user_id is not None and int(req["user_id"]) != int(expected_owner_user_id):
+            db.session.rollback()
+            return False, "You are not authorized to generate a pass for another employee's request.", None
+        if not req["employee_id"]:
+            db.session.rollback()
+            return False, "Employee profile is incomplete.", None
+        if not bool(req["user_active"]) or req["employment_status"] != "Active":
+            db.session.rollback()
+            return False, "Employee account is inactive or suspended.", None
+        if req["status"] != "Approved":
+            db.session.rollback()
+            return False, f"Collection pass requires an Approved request (current status: {req['status']}).", None
+
+        res = db.session.execute(
+            text(
+                """
+                SELECT id, variant_id, reserved_quantity, reservation_status, expires_at
+                FROM stock_reservations
+                WHERE request_id = :rid AND reservation_status = 'Active'
+                FOR UPDATE
+                """
+            ),
+            {"rid": req_id},
+        ).mappings().first()
+
+        if not res:
+            db.session.rollback()
+            return False, "No active stock reservation exists for this request.", None
+
+        now_utc = datetime.now(timezone.utc)
+        if res["expires_at"] is not None and res["expires_at"] <= now_utc:
+            db.session.rollback()
+            return False, "Stock reservation has expired.", None
+
+        # Revoke any existing active pass before creating replacement
+        db.session.execute(
+            text(
+                """
+                UPDATE collection_passes
+                SET status = 'Revoked',
+                    revoked_at = CURRENT_TIMESTAMP,
+                    revocation_reason = 'Regenerated by authorized user'
+                WHERE request_id = :rid AND status = 'Active'
+                """
+            ),
+            {"rid": req_id},
+        )
+
+        raw_token = "UT2-" + secrets.token_urlsafe(32)
+        token_hash = _hash_token(raw_token)
+        public_ref = f"CP-{req_id:04d}-{secrets.token_hex(3).upper()}"
+        default_exp = now_utc + timedelta(days=7)
+        pass_expires = min(res["expires_at"], default_exp) if res["expires_at"] is not None else default_exp
+
+        pass_id = db.session.execute(
+            text(
+                """
+                INSERT INTO collection_passes (
+                    public_reference, request_id, reservation_id, employee_id,
+                    token_hash, status, expires_at, created_by
+                )
+                VALUES (
+                    :pref, :rid, :resid, :eid,
+                    :thash, 'Active', :exp, :cby
+                )
+                RETURNING id
+                """
+            ),
+            {
+                "pref": public_ref,
+                "rid": req_id,
+                "resid": res["id"],
+                "eid": req["employee_id"],
+                "thash": token_hash,
+                "exp": pass_expires,
+                "cby": int(actor_user_id) if actor_user_id is not None else None,
+            },
+        ).scalar()
+
+        db.session.commit()
+        return True, "Collection pass generated.", {
+            "pass_id": pass_id,
+            "public_reference": public_ref,
+            "request_id": req_id,
+            "raw_token": raw_token,
+            "qr_data_uri": render_qr_data_uri(raw_token),
+            "expires_at": pass_expires,
+        }
+    except Exception as exc:
+        db.session.rollback()
+        msg = str(getattr(exc, "orig", exc)).splitlines()[0]
+        return False, msg, None
+
+
+def verify_collection_credential(raw_token):
+    """
+    Validate a scanned or manually entered collection credential against live DB state.
+    Read-only: never modifies inventory or issues uniforms.
+    """
+    thash = _hash_token(raw_token)
+    if not thash:
+        return False, "Collection credential is required.", None
+
+    row = db.session.execute(
+        text(
+            """
+            SELECT
+                cp.id AS pass_id, cp.public_reference, cp.request_id, cp.reservation_id,
+                cp.employee_id AS pass_employee_id, cp.status AS pass_status, cp.expires_at AS pass_expires_at,
+                ur.status AS request_status, ur.variant_id AS req_variant_id,
+                COALESCE(ur.quantity_requested, 1) AS req_qty,
+                sr.reservation_status, sr.variant_id AS res_variant_id,
+                sr.reserved_quantity AS res_qty, sr.expires_at AS res_expires_at,
+                e.id AS actual_employee_id, COALESCE(e.full_name, u.name) AS employee_name,
+                COALESCE(e.employee_code, u.employee_id) AS employee_code,
+                COALESCE(d.department_name, 'Unassigned') AS department_name,
+                COALESCE(u.is_active, TRUE) AS user_active, e.employment_status,
+                p.product_name, v.sku, so.size_label, p.image_url,
+                i.on_hand_quantity, i.reserved_quantity
+            FROM collection_passes cp
+            JOIN uniform_requests ur ON ur.id = cp.request_id
+            JOIN users u ON u.id = ur.user_id
+            LEFT JOIN employees e ON e.user_id = u.id
+            LEFT JOIN departments d ON d.id = e.department_id
+            LEFT JOIN stock_reservations sr ON sr.id = cp.reservation_id
+            LEFT JOIN uniform_variants v ON v.id = ur.variant_id
+            LEFT JOIN uniform_products p ON p.id = v.product_id
+            LEFT JOIN size_options so ON so.id = v.size_option_id
+            LEFT JOIN inventory i ON i.variant_id = ur.variant_id
+            WHERE cp.token_hash = :th
+            """
+        ),
+        {"th": thash},
+    ).mappings().first()
+
+    if not row:
+        return False, "Invalid collection credential. No matching pass found.", None
+
+    now_utc = datetime.now(timezone.utc)
+    if row["pass_status"] == "Consumed":
+        return False, "This collection pass has already been used.", None
+    if row["pass_status"] == "Revoked":
+        return False, "This collection pass has been revoked.", None
+    if row["pass_status"] == "Expired" or (row["pass_expires_at"] is not None and row["pass_expires_at"] <= now_utc):
+        return False, "This collection pass has expired.", None
+    if row["pass_status"] != "Active":
+        return False, f"Collection pass is not active ({row['pass_status']}).", None
+    if not bool(row["user_active"]) or row["employment_status"] != "Active":
+        return False, "Employee account is inactive or suspended.", None
+    if row["actual_employee_id"] != row["pass_employee_id"]:
+        return False, "Collection pass ownership mismatch.", None
+    if row["request_status"] != "Approved":
+        return False, f"Request is not eligible for issuance (status: {row['request_status']}).", None
+    if row["reservation_status"] != "Active":
+        return False, f"Stock reservation is no longer active ({row['reservation_status']}).", None
+    if row["res_expires_at"] is not None and row["res_expires_at"] <= now_utc:
+        return False, "Stock reservation has expired.", None
+    if row["res_variant_id"] != row["req_variant_id"] or row["res_qty"] != row["req_qty"]:
+        return False, "Reservation variant or quantity does not match the request.", None
+
+    return True, "Collection pass verified. Confirm physical identity before issuing.", {
+        "pass_id": row["pass_id"],
+        "public_reference": row["public_reference"],
+        "request_id": row["request_id"],
+        "reservation_id": row["reservation_id"],
+        "employee_name": row["employee_name"],
+        "employee_code": row["employee_code"],
+        "department_name": row["department_name"],
+        "product_name": row["product_name"],
+        "sku": row["sku"],
+        "size_label": row["size_label"],
+        "image_url": row["image_url"],
+        "quantity": row["req_qty"],
+        "pass_expires_at": row["pass_expires_at"],
+        "reservation_expires_at": row["res_expires_at"],
+    }
+
+
+def confirm_qr_issuance(raw_token, supervisor_user_id, issuance_method="QR_SCAN"):
+    """
+    Atomically verify and issue a uniform request using the authoritative sp_issue_uniform_request
+    stored procedure. Returns (ok, message, receipt_dict).
+    """
+    thash = _hash_token(raw_token)
+    if not thash:
+        return False, "Collection credential is required.", None
+
+    method = issuance_method if issuance_method in ("QR_SCAN", "MANUAL_CODE") else "QR_SCAN"
+    pass_row = fetch_records(
+        "SELECT id, request_id FROM collection_passes WHERE token_hash = :th",
+        {"th": thash},
+    )
+    if not pass_row:
+        return False, "Invalid collection credential.", None
+
+    pass_id, req_id = pass_row[0][0], pass_row[0][1]
+    try:
+        db.session.execute(
+            text("CALL public.sp_issue_uniform_request(:rid, :sup_id, :pid, :method)"),
+            {
+                "rid": int(req_id),
+                "sup_id": int(supervisor_user_id) if supervisor_user_id is not None else None,
+                "pid": int(pass_id),
+                "method": method,
+            },
+        )
+        db.session.commit()
+        receipt = get_receipt_by_request(req_id)
+        return True, "Uniform issued and distribution receipt generated.", receipt
+    except Exception as exc:
+        db.session.rollback()
+        msg = str(getattr(exc, "orig", exc)).splitlines()[0]
+        return False, msg, None
+
+
+def get_employee_collection_passes(user_id):
+    """Return Approved/Issued requests for an employee with reservation, pass, and receipt status."""
+    rows = fetch_records(
+        """
+        SELECT
+            ur.id AS request_id,
+            ur.status AS request_status,
+            COALESCE(ur.quantity_requested, 1) AS quantity,
+            COALESCE(ur.requested_product_name, p.product_name, u.uniform_name) AS product_name,
+            COALESCE(ur.requested_sku, v.sku, '') AS sku,
+            COALESCE(ur.requested_size_label, so.size_label, u.size, '') AS size_label,
+            p.image_url,
+            sr.id AS reservation_id,
+            sr.reservation_status,
+            sr.expires_at AS reservation_expires_at,
+            cp.id AS pass_id,
+            cp.public_reference,
+            cp.status AS pass_status,
+            cp.expires_at AS pass_expires_at,
+            dr.receipt_reference
+        FROM uniform_requests ur
+        LEFT JOIN uniform_variants v ON v.id = ur.variant_id
+        LEFT JOIN uniform_products p ON p.id = v.product_id
+        LEFT JOIN size_options so ON so.id = v.size_option_id
+        LEFT JOIN uniforms u ON u.id = ur.uniform_id
+        LEFT JOIN stock_reservations sr ON sr.request_id = ur.id AND sr.reservation_status IN ('Active', 'Consumed')
+        LEFT JOIN LATERAL (
+            SELECT id, public_reference, status, expires_at
+            FROM collection_passes
+            WHERE request_id = ur.id
+            ORDER BY (status = 'Active') DESC, created_at DESC, id DESC
+            LIMIT 1
+        ) cp ON TRUE
+        LEFT JOIN distribution_receipts dr ON dr.request_id = ur.id
+        WHERE ur.user_id = :uid
+          AND ur.status IN ('Approved', 'Issued', 'Completed')
+        ORDER BY ur.id DESC
+        """,
+        {"uid": int(user_id)},
+    )
+    items = []
+    for r in rows:
+        items.append({
+            "request_id": r[0],
+            "request_status": r[1],
+            "quantity": r[2],
+            "product_name": r[3],
+            "sku": r[4],
+            "size_label": r[5],
+            "image_url": r[6],
+            "reservation_id": r[7],
+            "reservation_status": r[8],
+            "reservation_expires_at": r[9],
+            "pass_id": r[10],
+            "public_reference": r[11],
+            "pass_status": r[12],
+            "pass_expires_at": r[13],
+            "receipt_reference": r[14],
+        })
+    return items
+
+
+def get_receipt_by_request(request_id, viewer_user_id=None, viewer_role=None):
+    rows = fetch_records(
+        """
+        SELECT
+            dr.id, dr.receipt_reference, dr.request_id, dr.reservation_id, dr.collection_pass_id,
+            dr.employee_id, dr.quantity, dr.issued_by, dr.issuance_method, dr.issued_at,
+            dr.employee_name_snapshot, dr.employee_code_snapshot, dr.department_name_snapshot,
+            dr.product_name_snapshot, dr.sku_snapshot, dr.size_label_snapshot,
+            ur.user_id AS owner_user_id,
+            COALESCE(issuer.name, 'Store Supervisor') AS issuer_name,
+            cp.public_reference AS pass_reference
+        FROM distribution_receipts dr
+        JOIN uniform_requests ur ON ur.id = dr.request_id
+        LEFT JOIN users issuer ON issuer.id = dr.issued_by
+        LEFT JOIN collection_passes cp ON cp.id = dr.collection_pass_id
+        WHERE dr.request_id = :rid
+        """,
+        {"rid": int(request_id)},
+    )
+    if not rows:
+        return None
+    r = rows[0]
+    if viewer_role in ("Staff Member", "Employee") and int(r[16]) != int(viewer_user_id):
+        return "forbidden"
+    return {
+        "id": r[0],
+        "receipt_reference": r[1],
+        "request_id": r[2],
+        "reservation_id": r[3],
+        "collection_pass_id": r[4],
+        "employee_id": r[5],
+        "quantity": r[6],
+        "issued_by": r[7],
+        "issuance_method": r[8],
+        "issued_at": r[9].strftime("%Y-%m-%d %H:%M:%S UTC") if r[9] else "",
+        "employee_name": r[10],
+        "employee_code": r[11],
+        "department_name": r[12],
+        "product_name": r[13],
+        "sku": r[14],
+        "size_label": r[15],
+        "issuer_name": r[17],
+        "pass_reference": r[18],
+    }
+
+
+def get_distribution_analytics():
+    """Return real database-derived distribution & collection pass analytics."""
+    summary_row = fetch_records(
+        "SELECT total_distributions, qr_assisted_distributions, manual_distributions, total_units_issued FROM v_distribution_analytics_summary"
+    )
+    s = summary_row[0] if summary_row else (0, 0, 0, 0)
+
+    pass_rows = fetch_records(
+        """
+        SELECT
+            COUNT(*) FILTER (WHERE status = 'Active') AS active_passes,
+            COUNT(*) FILTER (WHERE status = 'Consumed') AS consumed_passes,
+            COUNT(*) FILTER (WHERE status = 'Expired') AS expired_passes,
+            COUNT(*) FILTER (WHERE status = 'Revoked') AS revoked_passes
+        FROM collection_passes
+        """
+    )
+    p = pass_rows[0] if pass_rows else (0, 0, 0, 0)
+
+    dept_rows = fetch_records(
+        """
+        SELECT department_name_snapshot, COUNT(*), COALESCE(SUM(quantity), 0)
+        FROM distribution_receipts
+        GROUP BY department_name_snapshot
+        ORDER BY SUM(quantity) DESC, department_name_snapshot ASC
+        """
+    )
+    size_rows = fetch_records(
+        """
+        SELECT size_label_snapshot, COUNT(*), COALESCE(SUM(quantity), 0)
+        FROM distribution_receipts
+        GROUP BY size_label_snapshot
+        ORDER BY SUM(quantity) DESC, size_label_snapshot ASC
+        """
+    )
+    daily_rows = fetch_records(
+        """
+        SELECT distribution_date, receipt_count, units_issued, qr_count, manual_count
+        FROM v_daily_distribution_counts
+        LIMIT 14
+        """
+    )
+
+    return {
+        "total_distributions": int(s[0] or 0),
+        "qr_assisted_distributions": int(s[1] or 0),
+        "manual_distributions": int(s[2] or 0),
+        "total_units_issued": int(s[3] or 0),
+        "active_passes": int(p[0] or 0),
+        "consumed_passes": int(p[1] or 0),
+        "expired_passes": int(p[2] or 0),
+        "revoked_passes": int(p[3] or 0),
+        "by_department": [{"department": r[0], "receipts": int(r[1]), "units": int(r[2])} for r in dept_rows],
+        "by_size": [{"size": r[0], "receipts": int(r[1]), "units": int(r[2])} for r in size_rows],
+        "daily": [
+            {
+                "date": r[0].isoformat() if r[0] else "",
+                "receipts": int(r[1]),
+                "units": int(r[2]),
+                "qr_count": int(r[3]),
+                "manual_count": int(r[4]),
+            }
+            for r in daily_rows
+        ],
+    }

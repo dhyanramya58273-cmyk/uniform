@@ -1,0 +1,114 @@
+{% extends "staff_base.html" %}
+{% set active_page = 'passes' %}
+{% block title %}My Collection Passes — UniTrack 2.0{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>My Collection Passes</h1>
+    <p class="subtitle">Generate single-use QR collection passes for approved requests with active stock reservations.</p>
+  </div>
+</header>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="alert alert-{{ category }}">{{ message }}</div>
+{% endfor %}
+
+{% if generated_pass %}
+<section id="generated-pass-card" class="card" style="border:2px solid #0d9488;padding:20px;margin-bottom:20px;background:#ffffff;border-radius:10px;">
+  <div style="display:flex;flex-wrap:wrap;gap:24px;align-items:center;">
+    <div style="text-align:center;">
+      <img id="qr-pass-image" src="{{ generated_pass.qr_data_uri }}" alt="Collection Pass QR Code" style="width:200px;height:200px;border:1px solid #cbd5e1;border-radius:8px;padding:6px;background:#fff;">
+    </div>
+    <div style="flex:1;min-width:240px;">
+      <span style="background:#0d9488;color:#fff;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;">ACTIVE COLLECTION PASS</span>
+      <h2 style="margin:10px 0 6px;">Pass Reference: {{ generated_pass.public_reference }}</h2>
+      <p style="margin:4px 0;"><strong>Request:</strong> REQ-{{ "%03d"|format(generated_pass.request_id) }}</p>
+      <p style="margin:4px 0;"><strong>Valid Until:</strong> {{ generated_pass.expires_at.strftime("%Y-%m-%d %H:%M UTC") if generated_pass.expires_at else "—" }}</p>
+      <p style="margin:8px 0 4px;"><strong>Manual Fallback Credential:</strong></p>
+      <code id="raw-pass-credential" style="display:inline-block;background:#f1f5f9;padding:6px 10px;border-radius:6px;font-size:13px;word-break:break-all;">{{ generated_pass.raw_token }}</code>
+      <p style="font-size:12px;color:#64748b;margin-top:6px;">Store or print this pass now. For security, only a cryptographic digest is stored on the server.</p>
+      <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">
+        <a id="download-qr-btn" href="{{ generated_pass.qr_data_uri }}" download="{{ generated_pass.public_reference }}.png" class="btn btn-primary" style="background:#0f2744;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-size:13px;">Download QR PNG</a>
+        <button type="button" onclick="window.print()" style="background:#0d9488;color:#fff;border:none;padding:8px 14px;border-radius:6px;cursor:pointer;font-size:13px;">Print Pass</button>
+      </div>
+    </div>
+  </div>
+</section>
+{% endif %}
+
+<section class="card">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th>Request</th>
+        <th>Uniform</th>
+        <th>Size / Qty</th>
+        <th>Reservation</th>
+        <th>Pass Status</th>
+        <th>Action</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in passes %}
+      <tr>
+        <td><strong>REQ-{{ "%03d"|format(item.request_id) }}</strong><br><small>{{ item.request_status }}</small></td>
+        <td>
+          <div style="display:flex;align-items:center;gap:10px;">
+            {% if item.image_url %}
+              <img src="{{ url_for('static', filename=item.image_url) }}" alt="{{ item.product_name }}" style="width:40px;height:40px;object-fit:cover;border-radius:6px;">
+            {% else %}
+              <span style="width:40px;height:40px;display:inline-flex;align-items:center;justify-content:center;background:#e2e8f0;border-radius:6px;">👕</span>
+            {% endif %}
+            <div>
+              <strong>{{ item.product_name }}</strong><br>
+              <small><code>{{ item.sku }}</code></small>
+            </div>
+          </div>
+        </td>
+        <td>{{ item.size_label }} &times; {{ item.quantity }}</td>
+        <td>
+          {% if item.reservation_id %}
+            <span class="badge">{{ item.reservation_status }}</span>
+            {% if item.reservation_expires_at %}
+              <br><small>Expires: {{ item.reservation_expires_at.strftime("%Y-%m-%d %H:%M") }}</small>
+            {% endif %}
+          {% else %}
+            <span style="color:#b45309;font-size:12px;">No active reservation</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if item.pass_status %}
+            <strong>{{ item.pass_status }}</strong>
+            {% if item.public_reference %}<br><small><code>{{ item.public_reference }}</code></small>{% endif %}
+          {% else %}
+            <span style="color:#64748b;">Not generated</span>
+          {% endif %}
+        </td>
+        <td>
+          {% if item.request_status == 'Approved' and item.reservation_status == 'Active' %}
+            <form method="post" action="/staff/collection-passes/{{ item.request_id }}/generate" style="margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              {% if acting_employee %}<input type="hidden" name="acting_employee_id" value="{{ acting_employee.user_id }}">{% endif %}
+              <button type="submit" style="background:#0f2744;color:#fff;border:none;padding:6px 12px;border-radius:6px;cursor:pointer;font-size:12px;">
+                {% if item.pass_status == 'Active' %}Regenerate Pass{% else %}Generate Pass{% endif %}
+              </button>
+            </form>
+          {% elif item.receipt_reference %}
+            <a href="/staff/receipts/{{ item.request_id }}{% if acting_employee %}?emp_uid={{ acting_employee.user_id }}{% endif %}" style="color:#0d9488;font-weight:600;text-decoration:none;font-size:13px;">
+              View Receipt ({{ item.receipt_reference }})
+            </a>
+          {% elif item.request_status == 'Approved' %}
+            <small style="color:#b45309;">Requires active reservation before generating pass.</small>
+          {% else %}
+            <small>—</small>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="6">No approved or issued requests found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

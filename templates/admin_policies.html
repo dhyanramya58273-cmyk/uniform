@@ -1,0 +1,134 @@
+{% extends "admin_base.html" %}
+{% set active_page = "policies" %}
+{% block content %}
+<div class="page-header-row">
+  <div><h1>Uniform Allocation Policies &amp; Eligibility</h1><p>Configure category allowances, renewal intervals, and department/designation rules.</p></div>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <h2>Create Uniform Allocation Policy</h2>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create_policy">
+    <div class="form-group"><label>Policy Name</label><input name="policy_name" required></div>
+    <div class="form-group">
+      <label>Category</label>
+      <select name="category_id" required>
+        {% for c in categories %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group"><label>Max Quantity</label><input name="maximum_quantity" type="number" min="1" value="2" required></div>
+    <div class="form-group"><label>Renewal (Months)</label><input name="renewal_period_months" type="number" min="1" value="12" required></div>
+    <div class="form-group"><label>Unit of Measure</label><input name="unit_of_measure" value="Pieces"></div>
+    <div class="form-group"><label>Effective From</label><input name="effective_from" type="date" required></div>
+    <div class="form-group"><label>Effective Until (optional)</label><input name="effective_until" type="date"></div>
+    <div class="form-group" style="justify-content:flex-end;"><button type="submit" class="btn-primary">Create Policy</button></div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Assign Department / Designation Eligibility</h2>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="assign_rule">
+    <div class="form-group">
+      <label>Department</label>
+      <select id="rule_dept" name="department_id" required>
+        <option value="">Select department</option>
+        {% for d in departments %}<option value="{{ d.id }}">{{ d.department_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Designation (optional)</label>
+      <select id="rule_desig" name="designation_id">
+        <option value="">All Designations</option>
+        {% for ds in designations %}<option value="{{ ds.id }}">{{ ds.department_name }} — {{ ds.designation_name }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Policy</label>
+      <select name="policy_id" required>
+        {% for p in policies %}<option value="{{ p.id }}">{{ p.policy_name }} ({{ p.category_name }})</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Eligibility</label>
+      <select name="is_eligible"><option value="1">Eligible</option><option value="0">Ineligible Override</option></select>
+    </div>
+    <div class="form-group" style="justify-content:flex-end;">
+      <button type="submit" class="btn-primary">Assign Rule</button>
+    </div>
+  </form>
+  <p id="affected-preview" style="font-size:13px;color:#475569;margin-top:8px;"></p>
+</section>
+
+<section class="card">
+  <h2>Configured Policies</h2>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Policy</th><th>Category</th><th>Max Qty</th><th>Renewal</th><th>Effective Window</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for p in policies %}
+          <tr>
+            <td><strong>{{ p.policy_name }}</strong></td>
+            <td>{{ p.category_name }}</td>
+            <td>{{ p.maximum_quantity }} {{ p.unit_of_measure }}</td>
+            <td>{{ p.renewal_period_months }} mo</td>
+            <td>{{ p.effective_from }} → {{ p.effective_until or 'Open' }}</td>
+            <td><span class="status-badge status-{{ 'active' if p.is_active else 'inactive' }}">{{ 'Active' if p.is_active else 'Inactive' }}</span></td>
+            <td>
+              <form method="post" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="toggle_policy">
+                <input type="hidden" name="policy_id" value="{{ p.id }}">
+                <button type="submit" class="btn-neutral">{{ 'Disable' if p.is_active else 'Enable' }}</button>
+              </form>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Department &amp; Designation Eligibility Rules</h2>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Department</th><th>Designation</th><th>Policy</th><th>Category</th><th>Product Scope</th><th>Eligibility</th></tr></thead>
+      <tbody>
+        {% for r in rules %}
+          <tr>
+            <td>{{ r.department_name }}</td>
+            <td>{{ r.designation_name }}</td>
+            <td>{{ r.policy_name }}</td>
+            <td>{{ r.category_name }}</td>
+            <td>{{ r.product_name }}</td>
+            <td><span class="status-badge status-{{ 'active' if r.is_eligible else 'inactive' }}">{{ 'Eligible' if r.is_eligible else 'Ineligible' }}</span></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6">No eligibility rules configured yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<script>
+const rd = document.getElementById('rule_dept');
+const rds = document.getElementById('rule_desig');
+const prev = document.getElementById('affected-preview');
+async function loadPreview() {
+  if (!rd.value) { prev.textContent = ''; return; }
+  const res = await fetch(`/admin/api/policies/preview?department_id=${rd.value}&designation_id=${rds.value}`);
+  if (!res.ok) return;
+  const data = await res.json();
+  prev.textContent = `Affected active employees: ${data.count}`;
+}
+if (rd && rds) { rd.addEventListener('change', loadPreview); rds.addEventListener('change', loadPreview); }
+</script>
+{% endblock %}

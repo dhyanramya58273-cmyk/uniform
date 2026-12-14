@@ -3,10 +3,87 @@
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_requests.css') }}">{% endblock %}
 {% block content %}
 <div id="supervisor-requests-page" class="supervisor-requests-page">
-  <h1 id="supervisor-requests-title">Requests</h1><p id="supervisor-requests-subtitle">Approve or reject pending uniform requests.</p>
-  {% for category, message in get_flashed_messages(with_categories=true) %}<div class="message {{ category }}">{{ message }}</div>{% endfor %}
-  <table id="supervisor-requests-table" class="requests-table"><thead><tr><th>Request ID</th><th>Uniform Name</th><th>Staff</th><th>Reason</th><th>Request Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-  {% for item in requests %}<tr><td>{{ item.request_id }}</td><td>{{ item.uniform_name }}</td><td>{{ item.staff_name }}</td><td>{{ item.request_reason }}</td><td>{{ item.request_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td><td>{% if item.is_pending %}<form method="post" action="/supervisor/requests/{{ item.id }}/approve"><button id="approve-request-{{ item.id }}-btn" class="btn-approve-request" type="submit">Approve</button></form><form method="post" action="/supervisor/requests/{{ item.id }}/reject"><button id="reject-request-{{ item.id }}-btn" class="btn-reject-request" type="submit">Reject</button></form>{% else %}—{% endif %}</td></tr>{% else %}<tr id="supervisor-requests-empty-row"><td colspan="7">No uniform requests found.</td></tr>{% endfor %}
-  </tbody></table>
+  <h1 id="supervisor-requests-title">Uniform Requests Queue</h1>
+  <p id="supervisor-requests-subtitle">Review eligibility, approve, or reject employee uniform requests.</p>
+
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="message {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  <form method="get" class="uniforms-filters" style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;">
+    <select name="department_id" onchange="this.form.submit()">
+      <option value="">All Departments</option>
+      {% for d in departments %}<option value="{{ d.id }}" {% if dept_filter|string == d.id|string %}selected{% endif %}>{{ d.department_name }}</option>{% endfor %}
+    </select>
+    <select name="category_id" onchange="this.form.submit()">
+      <option value="">All Categories</option>
+      {% for c in categories %}<option value="{{ c.id }}" {% if cat_filter|string == c.id|string %}selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+    <input name="date" type="date" value="{{ date_filter }}">
+    <select name="status" onchange="this.form.submit()">
+      <option value="all" {% if status_filter == 'all' %}selected{% endif %}>All Statuses</option>
+      {% for st in ['Pending', 'Under Review', 'Approved', 'Issued', 'Completed', 'Rejected', 'Cancelled'] %}
+        <option value="{{ st }}" {% if status_filter == st %}selected{% endif %}>{{ st }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit">Filter</button>
+  </form>
+
+  <div style="overflow-x:auto;">
+    <table id="supervisor-requests-table" class="requests-table">
+      <thead>
+        <tr>
+          <th>Ref</th>
+          <th>Employee</th>
+          <th>Dept / Desig</th>
+          <th>Product / SKU</th>
+          <th>Qty</th>
+          <th>Eligibility</th>
+          <th>Allowance</th>
+          <th>Stock</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in requests %}
+          <tr>
+            <td><a href="/supervisor/requests/{{ item.id }}/timeline">{{ item.request_id }}</a></td>
+            <td>{{ item.staff_name }}<br><small>{{ item.employee_code }}</small></td>
+            <td>{{ item.department_name }}<br><small>{{ item.designation_name }}</small></td>
+            <td>{{ item.uniform_name }}<br><small><code>{{ item.sku }}</code></small></td>
+            <td>{{ item.quantity_requested }}</td>
+            <td>{{ item.eligibility_status }}</td>
+            <td>{{ item.entitlement_balance }}</td>
+            <td>{{ item.stock_available }}</td>
+            <td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td>
+            <td>
+              {% if item.can_review %}
+                <form method="post" action="/supervisor/requests/{{ item.id }}/review" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit">Review</button>
+                </form>
+              {% endif %}
+              {% if item.can_approve_reject %}
+                <form method="post" action="/supervisor/requests/{{ item.id }}/approve" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button id="approve-request-{{ item.id }}-btn" class="btn-approve-request" type="submit">Approve</button>
+                </form>
+                <form method="post" action="/supervisor/requests/{{ item.id }}/reject" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input name="rejection_reason" placeholder="Rejection reason" required style="width:120px;">
+                  <button id="reject-request-{{ item.id }}-btn" class="btn-reject-request" type="submit">Reject</button>
+                </form>
+              {% else %}
+                <a href="/supervisor/requests/{{ item.id }}/timeline">Timeline</a>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr id="supervisor-requests-empty-row"><td colspan="10">No uniform requests found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
 </div>
 {% endblock %}

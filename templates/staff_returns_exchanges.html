@@ -1,0 +1,81 @@
+{% extends "staff_base.html" %}
+{% set active_page = 'returns_exchanges' %}
+{% block title %}Returns &amp; Size Exchanges — UniTrack 2.0{% endblock %}
+{% block content %}
+<header class="page-header"><h1>My Issued Uniforms, Returns &amp; Size Exchanges</h1></header>
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="alert alert-{{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card" style="margin-bottom:20px;">
+  <h2>My Issued Uniforms</h2>
+  <table class="data-table">
+    <thead><tr><th>Request</th><th>Uniform</th><th>Issued Qty</th><th>Returnable</th><th>Request Return</th></tr></thead>
+    <tbody>
+      {% for u in issued_uniforms %}
+        <tr>
+          <td>REQ-{{ "%03d"|format(u.request_id) }}<br><small>{{ u.receipt_reference }}</small></td>
+          <td>{{ u.product_name }} ({{ u.size_label }} — <code>{{ u.sku }}</code>)</td>
+          <td>{{ u.issued_qty }}</td>
+          <td>{{ u.returnable_qty }}</td>
+          <td>
+            {% if u.returnable_qty > 0 %}
+              <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="submit_return">
+                <input type="hidden" name="request_id" value="{{ u.request_id }}">
+                {% if acting_employee %}<input type="hidden" name="acting_employee_id" value="{{ acting_employee.user_id }}">{% endif %}
+                <input name="returned_quantity" type="number" min="1" max="{{ u.returnable_qty }}" value="1" style="width:60px;">
+                <select name="reason">{% for r in reasons %}<option value="{{ r }}">{{ r }}</option>{% endfor %}</select>
+                <button type="submit">Submit Return</button>
+              </form>
+            {% else %}Fully returned{% endif %}
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="5">No issued uniforms found.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card" style="margin-bottom:20px;">
+  <h2>My Returns &amp; Request Size Exchange</h2>
+  <table class="data-table">
+    <thead><tr><th>Return Ref</th><th>Item</th><th>Qty</th><th>Status</th><th>Request Size Exchange</th></tr></thead>
+    <tbody>
+      {% for r in returns %}
+        <tr>
+          <td><code>{{ r.return_reference }}</code></td>
+          <td>{{ r.product_name }} ({{ r.size_label }})</td>
+          <td>{{ r.returned_quantity }}</td>
+          <td>{{ r.return_status }}</td>
+          <td>
+            {% if r.return_status in ('Approved', 'Received', 'Completed') %}
+              <form method="post" style="display:flex;gap:6px;flex-wrap:wrap;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="submit_exchange">
+                <input type="hidden" name="return_id" value="{{ r.id }}">
+                {% if acting_employee %}<input type="hidden" name="acting_employee_id" value="{{ acting_employee.user_id }}">{% endif %}
+                <select name="replacement_variant_id">{% for v in variants %}<option value="{{ v.id }}">{{ v.product_name }} — {{ v.size_label }} ({{ v.sku }})</option>{% endfor %}</select>
+                <input name="exchange_quantity" type="number" min="1" max="{{ r.returned_quantity }}" value="1" style="width:60px;">
+                <button type="submit">Request Exchange</button>
+              </form>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="5">No returns submitted.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="card">
+  <h2>My Size Exchanges</h2>
+  <table class="data-table">
+    <thead><tr><th>Exchange Ref</th><th>Replacement</th><th>Qty</th><th>Approval</th><th>Issuance</th></tr></thead>
+    <tbody>
+      {% for ex in exchanges %}
+        <tr><td><code>{{ ex.exchange_reference }}</code></td><td>{{ ex.product_name }} ({{ ex.rep_size }} — <code>{{ ex.rep_sku }}</code>)</td><td>{{ ex.exchange_quantity }}</td><td>{{ ex.approval_status }}</td><td>{{ ex.issuance_status }}</td></tr>
+      {% else %}<tr><td colspan="5">No exchanges requested.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

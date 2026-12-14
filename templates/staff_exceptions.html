@@ -1,0 +1,69 @@
+{% extends "staff_base.html" %}
+{% set active_page = "exceptions" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_portal.css') }}">{% endblock %}
+{% block content %}
+<div class="page-header-row">
+  <div><h1>Uniform Exception Requests</h1><p>Request replacement or additional allocation when your standard allowance is exhausted.</p></div>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <h2>Submit Exception Request</h2>
+  <form method="post" class="form-grid">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="form-group">
+      <label>Uniform Variant</label>
+      <select name="variant_id" required>
+        <option value="">Select variant</option>
+        {% for opt in variant_options %}
+          <option value="{{ opt.id }}">{{ opt.product_name }} - {{ opt.size_label }} ({{ opt.colour }})</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Exception Type</label>
+      <select name="exception_type" required>
+        {% for et in exception_types %}<option value="{{ et }}">{{ et }}</option>{% endfor %}
+      </select>
+    </div>
+    <div class="form-group">
+      <label>Additional Quantity</label>
+      <input name="requested_quantity" type="number" min="1" value="1" required>
+    </div>
+    <div class="form-group">
+      <label>Reason</label>
+      <input name="reason" required placeholder="Describe why additional allowance is needed">
+    </div>
+    <div class="form-group" style="justify-content:flex-end;">
+      <button type="submit" class="btn-primary">Submit Exception</button>
+    </div>
+  </form>
+</section>
+
+<section class="card">
+  <h2>My Exception Requests</h2>
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>ID</th><th>Product / Size</th><th>Qty</th><th>Type</th><th>Reason</th><th>Status</th><th>Review Notes</th></tr></thead>
+      <tbody>
+        {% for ex in exceptions %}
+          <tr>
+            <td>EXC-{{ '%03d' % ex.id }}</td>
+            <td>{{ ex.product_name }} ({{ ex.size_label }})</td>
+            <td>{{ ex.requested_quantity }}</td>
+            <td>{{ ex.exception_type }}</td>
+            <td>{{ ex.reason }}</td>
+            <td><span class="status-badge status-{{ ex.status.lower() }}">{{ ex.status }}</span></td>
+            <td>{{ ex.review_notes or '—' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="7">No exception requests submitted yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

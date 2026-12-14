@@ -1,0 +1,72 @@
+{% extends "supervisor_base.html" %}
+{% set active_page = "sizes" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_uniforms.css') }}">{% endblock %}
+{% block content %}
+<div class="supervisor-uniforms-page">
+  <div class="page-header-row">
+    <div>
+      <h1>Category Size Management</h1>
+      <p>Configure category-specific and custom sizes used across products.</p>
+    </div>
+  </div>
+
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="message {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  <section class="uniforms-table-card">
+    <form method="get" class="uniforms-filters">
+      <label for="size-cat-select"><strong>Category:</strong></label>
+      <select id="size-cat-select" name="category_id" onchange="this.form.submit()">
+        {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if selected_cat_id|string == cat.id|string %}selected{% endif %}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </form>
+
+    <form method="post" action="/supervisor/sizes/add" class="uniforms-filters" style="margin-top:12px;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="category_id" value="{{ selected_cat_id }}">
+      <input name="size_label" placeholder="Custom size label (e.g., 32x30 or 6XL)" required>
+      <input name="sizing_system" placeholder="Sizing system (e.g., Custom / Waist)" value="Custom">
+      <input name="sort_order" type="number" placeholder="Sort order" value="100" style="max-width:120px;">
+      <button type="submit" class="btn-add-uniform">+ Add Custom Size</button>
+    </form>
+
+    <div class="table-responsive">
+      <table class="uniforms-table">
+        <thead>
+          <tr>
+            <th>Size Label</th>
+            <th>Sizing System</th>
+            <th>Sort Order</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in size_options %}
+            <tr>
+              <td><strong>{{ s.size_label }}</strong></td>
+              <td>{{ s.sizing_system }}</td>
+              <td>{{ s.sort_order }}</td>
+              <td>{{ 'Custom' if s.is_custom else 'Default' }}</td>
+              <td><span class="status-badge status-{{ 'active' if s.active else 'inactive' }}">{{ 'Active' if s.active else 'Inactive' }}</span></td>
+              <td>
+                <form method="post" action="/supervisor/sizes/{{ s.id }}/toggle" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="category_id" value="{{ selected_cat_id }}">
+                  <button type="submit" class="btn-action btn-edit">{{ 'Disable' if s.active else 'Enable' }}</button>
+                </form>
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6">No sizes configured for this category.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

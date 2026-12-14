@@ -1,0 +1,52 @@
+{% if is_admin_session %}
+<header id="unified-workspace-header" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;background:#0f2744;color:#ffffff;padding:12px 18px;border-radius:10px;margin-bottom:18px;box-shadow:0 2px 8px rgba(15,39,68,0.12);">
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:12px;">
+    <span style="background:#0d9488;color:#ffffff;font-size:12px;font-weight:700;padding:4px 10px;border-radius:999px;letter-spacing:0.03em;">
+      Workspace: {{ effective_workspace }}
+    </span>
+    <span style="font-size:13px;color:#cbd5e1;">
+      Signed in as <strong style="color:#ffffff;">{{ session.get('user_name') }}</strong> (Administrator)
+    </span>
+  </div>
+
+  <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;">
+    <form id="workspace-switch-form" method="post" action="/workspace/switch" style="display:flex;align-items:center;gap:6px;margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="workspace-select" style="font-size:12px;color:#cbd5e1;">Switch Workspace:</label>
+      <select id="workspace-select" name="workspace" onchange="this.form.submit()" style="padding:5px 8px;border-radius:6px;border:1px solid #334155;background:#1e3a5f;color:#ffffff;font-size:13px;">
+        <option value="Administrator" {% if effective_workspace == 'Administrator' %}selected{% endif %}>Administrator</option>
+        <option value="Store Supervisor" {% if effective_workspace == 'Store Supervisor' %}selected{% endif %}>Store Manager</option>
+        <option value="Employee" {% if effective_workspace == 'Employee' %}selected{% endif %}>Staff Member</option>
+      </select>
+    </form>
+    <a id="switch-workspace-link" href="/workspaces" style="padding:5px 10px;border-radius:6px;border:1px solid #38bdf8;color:#e0f2fe;text-decoration:none;font-size:12px;font-weight:600;">Switch Role</a>
+
+    {% if effective_workspace == 'Employee' and demo_employees %}
+    <form id="demo-employee-select-form" method="post" action="/workspace/select-employee" style="display:flex;align-items:center;gap:6px;margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="next_url" value="{{ request.path }}">
+      <label for="demo-employee-select" style="font-size:12px;color:#cbd5e1;">Acting Employee:</label>
+      <select id="demo-employee-select" name="employee_user_id" onchange="this.form.submit()" style="padding:5px 8px;border-radius:6px;border:1px solid #0d9488;background:#1e3a5f;color:#ffffff;font-size:13px;">
+        {% for emp in demo_employees %}
+        <option value="{{ emp.user_id }}" {% if acting_employee and acting_employee.user_id == emp.user_id %}selected{% endif %}>
+          {{ emp.full_name }} ({{ emp.employee_code }} — {{ emp.department_name }})
+        </option>
+        {% endfor %}
+      </select>
+    </form>
+    {% endif %}
+
+    {% if effective_workspace != 'Administrator' %}
+    <form method="post" action="/workspace/switch" style="margin:0;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="workspace" value="Administrator">
+      <button id="return-admin-btn" type="submit" style="padding:5px 10px;border-radius:6px;border:1px solid #0d9488;background:#0d9488;color:#ffffff;font-size:12px;font-weight:600;cursor:pointer;">
+        Return to Administrator
+      </button>
+    </form>
+    {% endif %}
+
+    <a id="header-logout-link" href="/logout" style="padding:5px 10px;border-radius:6px;border:1px solid #475569;color:#e2e8f0;text-decoration:none;font-size:12px;">Logout</a>
+  </div>
+</header>
+{% endif %}

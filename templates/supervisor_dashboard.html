@@ -24,5 +24,42 @@
       </tbody>
     </table>
   </section>
+  <section id="supervisor-stock-alerts" style="margin-top:24px;">
+    <h2>Stock Alerts</h2>
+    <table id="stock-alerts-table" class="distribution-overview-table">
+      <thead>
+        <tr>
+          <th>Product</th>
+          <th>SKU</th>
+          <th>Size</th>
+          <th>Category</th>
+          <th>Current Stock</th>
+          <th>Threshold</th>
+          <th>Severity</th>
+          <th>First Detected</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for alert in stock_alerts %}
+          <tr>
+            <td><strong>{{ alert.product_name }}</strong></td>
+            <td><code>{{ alert.sku }}</code></td>
+            <td>{{ alert.size_label }}</td>
+            <td>{{ alert.category_name }}</td>
+            <td>{{ alert.current_stock }}</td>
+            <td>{{ alert.reorder_threshold }}</td>
+            <td><span class="status-badge status-{{ 'rejected' if alert.alert_severity == 'OUT_OF_STOCK' else 'pending' }}">{{ alert.alert_severity }}</span></td>
+            <td>{{ alert.first_detected_at }}</td>
+            <td>{{ alert.alert_status }}</td>
+            <td><a href="/supervisor/uniforms/{{ alert.variant_id }}/edit">Restock</a></td>
+          </tr>
+        {% else %}
+          <tr><td colspan="10">No active low-stock or out-of-stock alerts.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </section>
 </div>
 {% endblock %}

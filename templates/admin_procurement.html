@@ -1,0 +1,48 @@
+{% extends "admin_base.html" %}
+{% set active_page = 'procurement' %}
+{% block title %}Procurement &amp; Policies — UniTrack 2.0{% endblock %}
+{% block content %}
+<header class="page-header"><h1>Purchase Order Approvals &amp; Return Policies</h1></header>
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="alert alert-{{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card" style="margin-bottom:20px;padding:16px;">
+  <h2>Return &amp; Exchange Policy Configuration</h2>
+  <form method="post" style="display:flex;flex-wrap:wrap;gap:16px;align-items:center;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="update_policy">
+    <label><input type="checkbox" name="allow_credit" value="1" {% if policy.allow_entitlement_credit_on_return %}checked{% endif %}> Credit entitlement on reusable return</label>
+    <label><input type="checkbox" name="allow_cross_product" value="1" {% if policy.allow_cross_product_exchange %}checked{% endif %}> Allow cross-product exchanges</label>
+    <button type="submit" class="btn btn-primary">Save Policy</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Purchase Orders</h2>
+  <table class="data-table">
+    <thead><tr><th>PO Number</th><th>Supplier</th><th>Date</th><th>Total</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>
+      {% for po in purchase_orders %}
+        <tr>
+          <td><code>{{ po.po_number }}</code></td>
+          <td>{{ po.supplier_name }}</td>
+          <td>{{ po.order_date }}</td>
+          <td>{{ po.currency }} {{ po.total_amount }}</td>
+          <td><strong>{{ po.status }}</strong></td>
+          <td>
+            {% if po.status == 'Pending Approval' %}
+              <form method="post" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="po_id" value="{{ po.id }}">
+                <button name="action" value="Approved" type="submit" class="btn btn-primary">Approve PO</button>
+                <button name="action" value="Cancelled" type="submit" class="btn">Cancel</button>
+              </form>
+            {% else %}—{% endif %}
+          </td>
+        </tr>
+      {% else %}<tr><td colspan="6">No purchase orders found.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endblock %}

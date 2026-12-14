@@ -1,0 +1,68 @@
+{% extends "admin_base.html" %}
+{% set active_page = "departments" %}
+{% block content %}
+<div class="page-header-row">
+  <div><h1>Departments</h1><p>Manage organizational departments and view employee counts.</p></div>
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <h2>Add Department</h2>
+  <form method="post" class="filter-bar">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="action" value="create">
+    <input name="department_code" placeholder="Code (e.g., LOG)" required>
+    <input name="department_name" placeholder="Department Name" required>
+    <input name="description" placeholder="Description (optional)">
+    <button type="submit" class="btn-primary">+ Add Department</button>
+  </form>
+</section>
+
+<section class="card">
+  <form method="get" class="filter-bar">
+    <select name="status" onchange="this.form.submit()">
+      <option value="">All Departments</option>
+      <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active Only</option>
+      <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive Only</option>
+    </select>
+  </form>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Code</th><th>Department</th><th>Description</th><th>Employees</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+        {% for d in departments %}
+          <tr>
+            <td><code>{{ d.department_code }}</code></td>
+            <td><strong>{{ d.department_name }}</strong></td>
+            <td>{{ d.description or '—' }}</td>
+            <td>{{ d.employee_count }}</td>
+            <td><span class="status-badge status-{{ 'active' if d.is_active else 'inactive' }}">{{ 'Active' if d.is_active else 'Inactive' }}</span></td>
+            <td>
+              <form method="post" style="display:inline;">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <input type="hidden" name="action" value="toggle">
+                <input type="hidden" name="department_id" value="{{ d.id }}">
+                <button type="submit" class="btn-neutral">{{ 'Deactivate' if d.is_active else 'Activate' }}</button>
+              </form>
+              {% if d.employee_count == 0 %}
+                <form method="post" style="display:inline;" onsubmit="return confirm('Delete unused department?');">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <input type="hidden" name="action" value="delete">
+                  <input type="hidden" name="department_id" value="{{ d.id }}">
+                  <button type="submit" class="btn-danger">Delete</button>
+                </form>
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="6">No departments found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Admin — UniTrack 2.0{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_portal.css') }}">
+</head>
+<body class="portal-page">
+  <aside id="admin-sidebar" class="sidebar">
+    <div class="brand">👕 <strong>UniTrack Admin</strong></div>
+    <nav id="admin-nav" class="nav-menu">
+      <ul>
+        <li><a id="nav-admin-dashboard" href="/admin/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a></li>
+        <li><a id="nav-admin-employees" href="/admin/employees" class="{% if active_page == 'employees' %}active{% endif %}">Employees</a></li>
+        <li><a id="nav-admin-departments" href="/admin/departments" class="{% if active_page == 'departments' %}active{% endif %}">Departments</a></li>
+        <li><a id="nav-admin-designations" href="/admin/designations" class="{% if active_page == 'designations' %}active{% endif %}">Designations</a></li>
+        <li><a id="nav-admin-policies" href="/admin/policies" class="{% if active_page == 'policies' %}active{% endif %}">Allocation Policies</a></li>
+        <li><a id="nav-admin-exceptions" href="/admin/exceptions" class="{% if active_page == 'exceptions' %}active{% endif %}">Exceptions</a></li>
+        <li><a id="nav-admin-audit-logs" href="/admin/audit-logs" class="{% if active_page == 'audit' %}active{% endif %}">Audit Trail</a></li>
+        <li><a id="nav-admin-reports" href="/admin/reports" class="{% if active_page == 'reports' %}active{% endif %}">Inventory Reports</a></li>
+        <li><a id="nav-admin-suppliers" href="/admin/suppliers" class="{% if active_page == 'suppliers' %}active{% endif %}">Suppliers</a></li>
+        <li><a id="nav-admin-procurement" href="/admin/procurement" class="{% if active_page == 'procurement' %}active{% endif %}">Procurement</a></li>
+        <li><a id="nav-admin-users" href="/admin/users" class="{% if active_page == 'users' %}active{% endif %}">Users &amp; Roles</a></li>
+      </ul>
+    </nav>
+    <div class="user-profile">
+      <div class="avatar">A</div>
+      <div><strong id="admin-user-name">{{ session.get('user_name') }}</strong><div>Administrator</div></div>
+      <a id="admin-logout-link" class="logout-link" href="/logout">Logout</a>
+    </div>
+  </aside>
+  <main class="main-content">{% include '_workspace_header.html' %}{% block content %}{% endblock %}</main>
+</body>
+</html>

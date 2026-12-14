@@ -1,15 +1,20 @@
+import hmac
 import os
 import secrets
+import uuid
 
 from dotenv import load_dotenv
-from flask import Flask
+from flask import Flask, abort, g, has_request_context, request, session
+from sqlalchemy import event, text
 from sqlalchemy.engine import URL
+from sqlalchemy.orm import Session
 
 from models import db
 from controllers.main_controller import main_bp
 from controllers.db_controller import db_bp
 from controllers.auth_controller import auth_bp
-from controllers.dashboard_controller import dashboard_bp
+from controllers.demo_sandbox_controller import demo_bp
+from controllers.admin_controller import admin_bp
 from controllers.supervisor_controller import supervisor_bp
 from controllers.staff_controller import staff_bp
 
@@ -42,6 +47,14 @@ def _build_database_uri():
     )
 
 
+def _get_csrf_token():
+    token = session.get("_csrf_token")
+    if not token:
+        token = secrets.token_hex(32)
+        session["_csrf_token"] = token
+    return token
+
+
 def create_app():
     app = Flask(
         __name__,
@@ -56,12 +69,70 @@ def create_app():
         "pool_size": 2,
         "max_overflow": 2,
     }
+    app.config["CSRF_ENABLED"] = True
+    app.config["SESSION_COOKIE_HTTPONLY"] = True
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        app.config["DEMO_MODE"] = False
+    else:
+        app.config["DEMO_MODE"] = os.getenv("DEMO_MODE", "true").lower() == "true"
 
     db.init_app(app)
+
+    @event.listens_for(Session, "after_begin")
+    def _set_pg_actor_context(sa_session, transaction, connection):
+        if has_request_context():
+            uid = session.get("user_id")
+            corr_id = getattr(g, "correlation_id", "") or ""
+            eff_ws = getattr(g, "effective_workspace", "") or ""
+            on_behalf = getattr(g, "on_behalf_of_user_id", None)
+            connection.execute(
+                text(
+                    "SELECT set_config('app.actor_user_id', :uid, TRUE), "
+                    "set_config('app.correlation_id', :cid, TRUE), "
+                    "set_config('app.effective_workspace', :ews, TRUE), "
+                    "set_config('app.on_behalf_of_user_id', :obh, TRUE)"
+                ),
+                {
+                    "uid": str(uid) if uid is not None else "",
+                    "cid": corr_id,
+                    "ews": eff_ws,
+                    "obh": str(on_behalf) if on_behalf is not None else "",
+                },
+            )
+
+    @app.context_processor
+    def inject_csrf_token():
+        from models.audit_model import get_unread_notification_count
+        from controllers.auth_helpers import get_workspace_ui_context
+
+        ws_ctx = get_workspace_ui_context(app)
+        notif_uid = ws_ctx.get("acting_employee_user_id") or session.get("user_id")
+        unread = get_unread_notification_count(notif_uid) if notif_uid else 0
+        return {
+            "csrf_token": _get_csrf_token,
+            "unread_notifications_count": unread,
+            **ws_ctx,
+        }
+
+    @app.before_request
+    def verify_csrf():
+        g.correlation_id = uuid.uuid4().hex
+        if not app.config.get("CSRF_ENABLED", True):
+            return None
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            expected = session.get("_csrf_token") or ""
+            provided = request.form.get("csrf_token") or request.headers.get("X-CSRFToken") or ""
+            if not expected or not provided or not hmac.compare_digest(expected, provided):
+                abort(400, description="CSRF token missing or invalid.")
+        return None
+
     app.register_blueprint(main_bp)
     app.register_blueprint(db_bp)
     app.register_blueprint(auth_bp)
-    app.register_blueprint(dashboard_bp)
+    app.register_blueprint(demo_bp)
+    app.register_blueprint(admin_bp)
     app.register_blueprint(supervisor_bp)
     app.register_blueprint(staff_bp)
     return app

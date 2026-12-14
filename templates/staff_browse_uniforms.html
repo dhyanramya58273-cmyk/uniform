@@ -3,16 +3,171 @@
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff_browse_uniforms.css') }}">{% endblock %}
 {% block content %}
 <div id="staff-browse-uniforms-page" class="staff-browse-uniforms-page">
-  <h1 id="browse-uniforms-title">Browse Uniforms</h1>
-  <p id="browse-uniforms-subtitle">View uniforms and apply from the table.</p>
+  <div class="catalog-header">
+    <div>
+      <h1 id="browse-uniforms-title">Uniform Catalog</h1>
+      <p id="browse-uniforms-subtitle">Select a product size and quantity to submit a uniform request.</p>
+    </div>
+  </div>
+
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="message {{ category }}">{{ message }}</div>
+  {% endfor %}
+
   <form id="staff-browse-filter-form" class="browse-filters" method="get">
-    <input id="browse-search-input" name="search" placeholder="Search by uniform name or category" value="{{ search }}">
-    <select id="browse-filter-size" name="size" onchange="this.form.submit()"><option value="">All Sizes</option>{% for size in size_options %}<option value="{{ size }}" {% if size_filter==size %}selected{% endif %}>{{ size }}</option>{% endfor %}</select>
-    <select id="browse-filter-status" name="status" onchange="this.form.submit()"><option value="Active" {% if status_filter=='Active' %}selected{% endif %}>Active</option><option value="">All Status</option><option value="Inactive" {% if status_filter=='Inactive' %}selected{% endif %}>Inactive</option></select>
+    <input id="browse-search-input" name="search" placeholder="Search by product name, SKU, or category" value="{{ search }}">
+    <select id="browse-filter-category" name="category_id" onchange="this.form.submit()">
+      <option value="">All Categories</option>
+      {% for cat in categories %}
+        <option value="{{ cat.id }}" {% if category_id|string == cat.id|string %}selected{% endif %}>{{ cat.name }}</option>
+      {% endfor %}
+    </select>
+    <select id="browse-filter-size" name="size" onchange="this.form.submit()">
+      <option value="">All Sizes</option>
+      {% for size in size_options %}
+        <option value="{{ size }}" {% if size_filter == size %}selected{% endif %}>{{ size }}</option>
+      {% endfor %}
+    </select>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;"><input type="checkbox" name="eligible_only" value="1" {% if eligible_only %}checked{% endif %} onchange="this.form.submit()"> Eligible Only</label>
+    <label style="display:inline-flex;align-items:center;gap:4px;font-size:13px;"><input type="checkbox" name="in_stock" value="1" {% if in_stock_only %}checked{% endif %} onchange="this.form.submit()"> In Stock</label>
+    <button type="submit" class="btn-filter">Search</button>
   </form>
-  <table id="staff-browse-uniforms-table" class="browse-uniforms-table">
-    <thead><tr><th>Uniform ID</th><th>Uniform Name</th><th>Size</th><th>Category</th><th>Quantity</th><th>Status</th><th>Action</th></tr></thead>
-    <tbody>{% for uniform in uniforms %}<tr><td>UNI-{{ '%03d' % uniform.id }}</td><td>{{ uniform.uniform_name }}</td><td>{{ uniform.size }}</td><td>{{ uniform.category }}</td><td>{{ uniform.quantity }}</td><td><span class="status-badge status-{{ uniform.status_class }}">{{ uniform.status_label }}</span></td><td>{% if uniform.status in ['Active','Available'] %}<a id="apply-uniform-{{ uniform.id }}-btn" class="btn-apply" href="/staff/uniforms/{{ uniform.id }}/request">Apply</a>{% else %}—{% endif %}</td></tr>{% else %}<tr id="browse-uniforms-empty-row"><td colspan="7">No uniforms found.</td></tr>{% endfor %}</tbody>
-  </table>
+
+  <div id="staff-catalog-grid" class="catalog-grid">
+    {% for product in products %}
+      <article class="product-card" data-product-id="{{ product.product_id }}">
+        <div class="product-media">
+          {% if product.image_url %}
+            <img src="{{ product.image_url }}" alt="{{ product.product_name }}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
+            <div class="product-fallback" style="display:none;">
+              <span>{{ product.category_name }}</span>
+            </div>
+          {% else %}
+            <div class="product-fallback">
+              <span>{{ product.category_name }}</span>
+            </div>
+          {% endif %}
+        </div>
+
+        <div class="product-body">
+          <div class="product-top">
+            <span class="category-badge">{{ product.category_name }}</span>
+            <span class="stock-pill {% if product.total_available > 0 %}in-stock{% else %}out-stock{% endif %}" data-stock-display>
+              {% if product.total_available > 0 %}Select size for stock{% else %}Out of Stock{% endif %}
+            </span>
+          </div>
+
+          <h2 class="product-title">{{ product.product_name }}</h2>
+          <p class="product-desc">{{ product.description }}</p>
+
+          {% set elig = product.eligibility %}
+          {% if elig and elig.eligible and elig.balance %}
+            <p style="margin:0;font-size:12px;color:#0f2544;">
+              <strong>Allowance:</strong> {{ elig.balance.remaining_quantity }} of {{ elig.balance.allocated_quantity }} remaining (Renews after {{ elig.balance.period_end }})
+            </p>
+            {% if elig.balance.remaining_quantity <= 0 %}
+              <p style="margin:0;font-size:12px;color:#b45309;font-weight:600;">
+                Allowance exhausted. <a href="/staff/exceptions">Submit an exception request</a>.
+              </p>
+            {% endif %}
+          {% elif elig and not elig.eligible %}
+            <p style="margin:0;font-size:12px;color:#991b1b;font-weight:600;">
+              Not Eligible: {{ elig.reason }}
+            </p>
+          {% endif %}
+
+          {% if product.preferred_size_label %}
+            {% if product.preferred_available %}
+              <p class="pref-note" style="margin:0;font-size:12px;color:#0f766e;font-weight:600;">
+                Recommended preferred size: {{ product.preferred_size_label }}
+              </p>
+            {% else %}
+              <p class="pref-note" style="margin:0;font-size:12px;color:#b45309;font-weight:600;">
+                Preferred size ({{ product.preferred_size_label }}) is currently unavailable. Please select another size manually.
+              </p>
+            {% endif %}
+          {% endif %}
+
+          {% set chart = size_charts.get(product.category_id) %}
+          {% if chart %}
+            <details class="size-guide">
+              <summary>Size Guide ({{ chart.sizing_system }})</summary>
+              <p>Available category sizes: {{ chart.sizes | join(', ') }}</p>
+            </details>
+          {% endif %}
+
+          <form method="post" action="/staff/request" class="catalog-request-form" onsubmit="this.querySelector('.btn-request').disabled=true;">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="idempotency_key" value="{{ idempotency_key }}-{{ product.product_id }}">
+            <label for="variant-select-{{ product.product_id }}">Size &amp; Colour</label>
+            <select id="variant-select-{{ product.product_id }}" name="variant_id" class="variant-select" required>
+              <option value="">Select size...</option>
+              {% for v in product.variants %}
+                <option
+                  value="{{ v.variant_id }}"
+                  data-available="{{ v.available_quantity }}"
+                  data-active="{{ 'true' if v.variant_active else 'false' }}"
+                  {% if product.preferred_variant_id == v.variant_id %}selected{% endif %}
+                  {% if not v.is_requestable %}disabled{% endif %}
+                >
+                  {{ v.size_label }} - {{ v.colour }}
+                  {% if not v.variant_active %}(Inactive){% elif v.available_quantity <= 0 %}(Out of Stock){% else %}({{ v.available_quantity }} available){% endif %}
+                </option>
+              {% endfor %}
+            </select>
+
+            <div class="qty-row">
+              <div>
+                <label for="qty-{{ product.product_id }}">Quantity</label>
+                <input id="qty-{{ product.product_id }}" name="quantity_requested" type="number" min="1" value="1" class="qty-input" required>
+              </div>
+              <div class="reason-col">
+                <label for="reason-{{ product.product_id }}">Reason</label>
+                <input id="reason-{{ product.product_id }}" name="request_reason" type="text" placeholder="e.g., Shift replacement" required>
+              </div>
+            </div>
+
+            <button type="submit" class="btn-request" {% if product.total_available <= 0 %}disabled{% endif %}>
+              {% if product.total_available > 0 %}Request Uniform{% else %}Unavailable{% endif %}
+            </button>
+          </form>
+        </div>
+      </article>
+    {% else %}
+      <div class="empty-state">
+        <p>No uniform products matched your search criteria.</p>
+      </div>
+    {% endfor %}
+  </div>
 </div>
+
+<script>
+document.querySelectorAll('.product-card').forEach(card => {
+  const select = card.querySelector('.variant-select');
+  const stockBadge = card.querySelector('[data-stock-display]');
+  const qtyInput = card.querySelector('.qty-input');
+  const submitBtn = card.querySelector('.btn-request');
+
+  if (!select) return;
+  select.addEventListener('change', () => {
+    const opt = select.options[select.selectedIndex];
+    if (!opt || !opt.value) {
+      stockBadge.textContent = 'Select size for stock';
+      return;
+    }
+    const avail = parseInt(opt.dataset.available || '0', 10);
+    if (avail > 0) {
+      stockBadge.textContent = `${avail} available`;
+      stockBadge.className = 'stock-pill in-stock';
+      qtyInput.max = avail;
+      if (parseInt(qtyInput.value, 10) > avail) qtyInput.value = avail;
+      submitBtn.disabled = false;
+    } else {
+      stockBadge.textContent = 'Out of Stock';
+      stockBadge.className = 'stock-pill out-stock';
+      submitBtn.disabled = true;
+    }
+  });
+});
+</script>
 {% endblock %}

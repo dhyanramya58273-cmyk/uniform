@@ -3,10 +3,54 @@
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff_my_requests.css') }}">{% endblock %}
 {% block content %}
 <div id="staff-my-requests-page" class="staff-my-requests-page">
-  <h1 id="my-requests-title">My Requests</h1><p id="my-requests-subtitle">Track the status of your uniform requests.</p>
-  {% for category, message in get_flashed_messages(with_categories=true) %}<div class="message {{ category }}">{{ message }}</div>{% endfor %}
-  <table id="staff-my-requests-table" class="my-requests-table"><thead><tr><th>Request ID</th><th>Uniform Name</th><th>Reason</th><th>Request Date</th><th>Status</th></tr></thead><tbody>
-  {% for item in requests %}<tr><td>{{ item.request_id }}</td><td>{{ item.uniform_name }}</td><td>{{ item.request_reason }}</td><td>{{ item.request_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td></tr>{% else %}<tr id="my-requests-empty-row"><td colspan="5">No uniform requests found.</td></tr>{% endfor %}
-  </tbody></table>
+  <h1 id="my-requests-title">My Requests</h1>
+  <p id="my-requests-subtitle">Track request statuses, view timelines, or cancel pending requests.</p>
+
+  {% for category, message in get_flashed_messages(with_categories=true) %}
+    <div class="message {{ category }}">{{ message }}</div>
+  {% endfor %}
+
+  <table id="staff-my-requests-table" class="my-requests-table">
+    <thead>
+      <tr>
+        <th>Request ID</th>
+        <th>Uniform</th>
+        <th>Reason</th>
+        <th>Date</th>
+        <th>Status</th>
+        <th>Actions</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for item in requests %}
+        <tr>
+          <td><a href="/staff/requests/{{ item.id }}/timeline">{{ item.request_id }}</a></td>
+          <td>{{ item.uniform_name }}</td>
+          <td>
+            {{ item.request_reason }}
+            {% if item.rejection_reason %}
+              <div style="color:#991b1b;font-size:12px;"><strong>Rejected:</strong> {{ item.rejection_reason }}</div>
+            {% endif %}
+          </td>
+          <td>{{ item.request_date }}</td>
+          <td>
+            <span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span>
+            {% if item.expires_at %}<div style="font-size:11px;color:#475569;">Reserved until {{ item.expires_at }}</div>{% endif %}
+          </td>
+          <td>
+            <a href="/staff/requests/{{ item.id }}/timeline">Timeline</a>
+            {% if item.can_cancel %}
+              <form method="post" action="/staff/requests/{{ item.id }}/cancel" style="display:inline;margin-left:6px;" onsubmit="return confirm('Cancel this pending request?');">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button type="submit">Cancel</button>
+              </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr id="my-requests-empty-row"><td colspan="6">No uniform requests found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
 </div>
 {% endblock %}

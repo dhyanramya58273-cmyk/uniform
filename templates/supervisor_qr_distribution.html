@@ -1,0 +1,137 @@
+{% extends "supervisor_base.html" %}
+{% set active_page = 'qr_distribution' %}
+{% block title %}QR Distribution Station — UniTrack 2.0{% endblock %}
+
+{% block content %}
+<header class="page-header">
+  <div>
+    <h1>QR Distribution Station</h1>
+    <p class="subtitle">Scan a collection pass QR code, upload a QR image, or enter a manual credential. Issuance requires explicit confirmation.</p>
+  </div>
+</header>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="alert alert-{{ category }}">{{ message }}</div>
+{% endfor %}
+
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-bottom:20px;">
+  <section class="card" style="padding:18px;background:#fff;border-radius:10px;">
+    <h2 style="margin-top:0;">1. Camera Scanner</h2>
+    <p style="font-size:13px;color:#475569;">Requires HTTPS or localhost camera permission. Scanning populates the credential and verifies without auto-issuing.</p>
+    <div style="display:flex;gap:8px;margin-bottom:10px;">
+      <button id="start-camera-btn" type="button" style="background:#0f2744;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;">Start Camera</button>
+      <button id="stop-camera-btn" type="button" style="background:#64748b;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;" disabled>Stop Camera</button>
+    </div>
+    <p id="camera-status" style="font-size:12px;color:#475569;">Camera idle. Use manual entry or QR image upload if camera is unavailable.</p>
+    <video id="qr-video" playsinline style="width:100%;max-height:220px;background:#0f172a;border-radius:8px;display:none;"></video>
+  </section>
+
+  <section class="card" style="padding:18px;background:#fff;border-radius:10px;">
+    <h2 style="margin-top:0;">2. Manual Entry or QR Image Upload</h2>
+    <form id="qr-verify-form" method="post" action="/supervisor/qr-distribution/verify" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" id="verify-method-input" name="issuance_method" value="MANUAL_CODE">
+      <div style="margin-bottom:12px;">
+        <label for="credential-input" style="display:block;font-weight:600;margin-bottom:4px;">Collection Credential</label>
+        <input id="credential-input" name="credential" type="text" value="{{ raw_credential }}" placeholder="Paste or scan UT2-... credential" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
+      </div>
+      <div style="margin-bottom:12px;">
+        <label for="qr-image-input" style="display:block;font-weight:600;margin-bottom:4px;">Or Upload QR Pass Image (PNG/JPEG)</label>
+        <input id="qr-image-input" name="qr_image" type="file" accept="image/png,image/jpeg">
+      </div>
+      <button id="verify-credential-btn" type="submit" style="background:#0d9488;color:#fff;border:none;padding:9px 16px;border-radius:6px;font-weight:600;cursor:pointer;">Verify Collection Pass</button>
+    </form>
+  </section>
+</div>
+
+{% if verified_card %}
+<section id="verification-card" class="card" style="border:2px solid #16a34a;background:#f0fdf4;padding:20px;border-radius:10px;margin-bottom:20px;">
+  <span style="background:#16a34a;color:#fff;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;">VERIFIED — READY FOR CONFIRMATION</span>
+  <h2 style="margin:10px 0 12px;">Pass {{ verified_card.public_reference }} (REQ-{{ "%03d"|format(verified_card.request_id) }})</h2>
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">
+    <div><strong>Employee:</strong><br>{{ verified_card.employee_name }} ({{ verified_card.employee_code }})</div>
+    <div><strong>Department:</strong><br>{{ verified_card.department_name }}</div>
+    <div><strong>Uniform Item:</strong><br>{{ verified_card.product_name }} — Size {{ verified_card.size_label }}</div>
+    <div><strong>SKU &amp; Quantity:</strong><br><code>{{ verified_card.sku }}</code> &times; {{ verified_card.quantity }}</div>
+  </div>
+  <form id="confirm-issuance-form" method="post" action="/supervisor/qr-distribution/confirm">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="credential" value="{{ raw_credential }}">
+    <input type="hidden" name="issuance_method" value="{{ issuance_method }}">
+    <button id="confirm-issuance-btn" type="submit" style="background:#0f2744;color:#fff;border:none;padding:10px 18px;border-radius:6px;font-weight:700;cursor:pointer;">Confirm Physical Issuance</button>
+  </form>
+</section>
+{% endif %}
+
+{% if receipt %}
+<section id="issued-receipt-card" class="card" style="border:2px solid #0d9488;background:#ffffff;padding:20px;border-radius:10px;">
+  <span style="background:#0d9488;color:#fff;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:700;">ISSUED &amp; RECEIPT RECORDED</span>
+  <h2 style="margin:10px 0;">Receipt {{ receipt.receipt_reference }}</h2>
+  <p><strong>Employee:</strong> {{ receipt.employee_name }} ({{ receipt.employee_code }}) — {{ receipt.department_name }}</p>
+  <p><strong>Item:</strong> {{ receipt.product_name }} | <code>{{ receipt.sku }}</code> | Size {{ receipt.size_label }} &times; {{ receipt.quantity }}</p>
+  <p><strong>Issued By:</strong> {{ receipt.issuer_name }} | <strong>Method:</strong> {{ receipt.issuance_method }} | <strong>Time:</strong> {{ receipt.issued_at }}</p>
+  <a href="/supervisor/receipts/{{ receipt.request_id }}" style="display:inline-block;margin-top:8px;background:#0f2744;color:#fff;padding:8px 14px;border-radius:6px;text-decoration:none;font-size:13px;">Open Printable Receipt</a>
+</section>
+{% endif %}
+
+<script>
+(function () {
+  const startBtn = document.getElementById('start-camera-btn');
+  const stopBtn = document.getElementById('stop-camera-btn');
+  const video = document.getElementById('qr-video');
+  const statusEl = document.getElementById('camera-status');
+  const credInput = document.getElementById('credential-input');
+  const methodInput = document.getElementById('verify-method-input');
+  const form = document.getElementById('qr-verify-form');
+  let stream = null;
+  let timer = null;
+
+  function stopCam() {
+    if (timer) { clearInterval(timer); timer = null; }
+    if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+    video.style.display = 'none';
+    startBtn.disabled = false;
+    stopBtn.disabled = true;
+  }
+
+  stopBtn.addEventListener('click', () => {
+    stopCam();
+    statusEl.textContent = 'Camera stopped.';
+  });
+
+  startBtn.addEventListener('click', async () => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      statusEl.textContent = 'Camera API unavailable in this browser. Use QR image upload or manual credential entry.';
+      return;
+    }
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      video.srcObject = stream;
+      await video.play();
+      video.style.display = 'block';
+      startBtn.disabled = true;
+      stopBtn.disabled = false;
+      if ('BarcodeDetector' in window) {
+        const detector = new BarcodeDetector({ formats: ['qr_code'] });
+        statusEl.textContent = 'Camera active. Point at collection pass QR code...';
+        timer = setInterval(async () => {
+          try {
+            const codes = await detector.detect(video);
+            if (codes && codes.length > 0 && codes[0].rawValue) {
+              credInput.value = codes[0].rawValue.trim();
+              methodInput.value = 'QR_SCAN';
+              stopCam();
+              form.submit();
+            }
+          } catch (e) {}
+        }, 400);
+      } else {
+        statusEl.textContent = 'Camera preview active, but browser BarcodeDetector is unsupported. Use QR image upload or manual entry.';
+      }
+    } catch (err) {
+      statusEl.textContent = 'Camera permission denied or unavailable. Use manual entry or QR image upload.';
+    }
+  });
+})();
+</script>
+{% endblock %}

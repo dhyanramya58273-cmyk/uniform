@@ -1,0 +1,70 @@
+{% extends "staff_base.html" %}
+{% set active_page = "notifications" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/admin_portal.css') }}">{% endblock %}
+{% block content %}
+<div class="page-header-row">
+  <div>
+    <h1>Notification Centre</h1>
+    <p>Unread notifications: <strong>{{ unread_count }}</strong></p>
+  </div>
+  {% if unread_count > 0 %}
+    <form method="post" action="/staff/notifications/read-all">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button type="submit" class="btn-primary">Mark All as Read</button>
+    </form>
+  {% endif %}
+</div>
+
+{% for category, message in get_flashed_messages(with_categories=true) %}
+  <div class="message {{ category }}">{{ message }}</div>
+{% endfor %}
+
+<section class="card">
+  <div class="filter-bar">
+    <a href="?filter=all" class="btn-neutral">All</a>
+    <a href="?filter=unread" class="btn-neutral">Unread</a>
+    <a href="?filter=read" class="btn-neutral">Read</a>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead><tr><th>Date</th><th>Title</th><th>Message</th><th>Status</th><th>Action</th></tr></thead>
+      <tbody>
+        {% for n in notifs["items"] %}
+          <tr>
+            <td><small>{{ n.created_at }}</small></td>
+            <td><strong>{{ n.title }}</strong></td>
+            <td>
+              {{ n.message }}
+              {% if n.related_entity_type == 'uniform_requests' and n.related_entity_id %}
+                <a href="/staff/requests/{{ n.related_entity_id }}/timeline">View Request</a>
+              {% endif %}
+            </td>
+            <td><span class="status-badge status-{{ 'active' if n.is_read else 'suspended' }}">{{ 'Read' if n.is_read else 'Unread' }}</span></td>
+            <td>
+              {% if not n.is_read %}
+                <form method="post" action="/staff/notifications/{{ n.id }}/read" style="display:inline;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                  <button type="submit" class="btn-secondary">Mark Read</button>
+                </form>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+          </tr>
+        {% else %}
+          <tr><td colspan="5">No notifications found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if notifs.total_pages > 1 %}
+    <div class="pagination">
+      {% for p in range(1, notifs.total_pages + 1) %}
+        <a href="?page={{ p }}&filter={{ filter_mode }}" class="{% if p == notifs.page %}active{% endif %}">{{ p }}</a>
+      {% endfor %}
+    </div>
+  {% endif %}
+</section>
+{% endblock %}
