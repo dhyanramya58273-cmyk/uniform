@@ -1,0 +1,12 @@
+{% extends "supervisor_base.html" %}
+{% set active_page = "processing" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_uniform_processing.css') }}">{% endblock %}
+{% block content %}
+<div id="supervisor-uniform-processing-page" class="supervisor-uniform-processing-page">
+  <h1 id="uniform-processing-title">Uniform Processing</h1><p id="uniform-processing-subtitle">Issue approved uniforms and complete distributions.</p>
+  {% for category, message in get_flashed_messages(with_categories=true) %}<div class="message {{ category }}">{{ message }}</div>{% endfor %}
+  <table id="uniform-processing-table" class="processing-table"><thead><tr><th>Request ID</th><th>Uniform Name</th><th>Staff</th><th>Available Qty</th><th>Issued Date</th><th>Status</th><th>Action</th></tr></thead><tbody>
+  {% for item in processing %}<tr><td>{{ item.request_id }}</td><td>{{ item.uniform_name }}</td><td>{{ item.staff_name }}</td><td>{{ item.quantity }}</td><td>{{ item.issued_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td><td>{% if item.is_approved %}<form method="post" action="/supervisor/uniform-processing/{{ item.id }}/issue"><button id="issue-uniform-{{ item.id }}-btn" class="btn-issue-uniform" type="submit">Issue Uniform</button></form>{% elif item.is_issued %}<form method="post" action="/supervisor/uniform-processing/{{ item.id }}/complete"><button id="complete-distribution-{{ item.id }}-btn" class="btn-complete-distribution" type="submit">Complete Distribution</button></form>{% endif %}</td></tr>{% else %}<tr id="uniform-processing-empty-row"><td colspan="7">No uniform processing records found.</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endblock %}

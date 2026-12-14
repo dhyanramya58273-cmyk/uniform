@@ -1,0 +1,7 @@
+.supervisor-history-page { color:#243b53; }
+.history-filters { display:flex; gap:12px; background:white; padding:14px; border-radius:8px; margin:16px 0; }
+.history-filters input,.history-filters select { padding:9px; border:1px solid #d8e4f1; border-radius:6px; }
+.history-table { width:100%; border-collapse:collapse; background:white; }
+.history-table th,.history-table td { padding:12px; border-bottom:1px solid #edf2f7; }
+.status-badge { display:inline-block; padding:5px 10px; border-radius:20px; }
+.status-completed { background:#eef1f5; color:#667085; }

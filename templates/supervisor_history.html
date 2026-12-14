@@ -1,0 +1,15 @@
+{% extends "supervisor_base.html" %}
+{% set active_page = "history" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_history.css') }}">{% endblock %}
+{% block content %}
+<div id="supervisor-history-page" class="supervisor-history-page">
+  <h1 id="supervisor-history-title">History</h1><p id="supervisor-history-subtitle">Overall uniform distribution history.</p>
+  <form id="supervisor-history-filter-form" class="history-filters" method="get">
+    <input id="supervisor-history-filter-date" name="date" type="date" value="{{ date_filter }}">
+    <select id="supervisor-history-filter-status" name="status" onchange="this.form.submit()">{% for status in status_options %}<option value="{{ status }}" {% if status_filter==status %}selected{% endif %}>{{ 'All Status' if status=='all' else status }}</option>{% endfor %}</select>
+  </form>
+  <table id="supervisor-history-table" class="history-table"><thead><tr><th>Uniform Name</th><th>Staff</th><th>Request Date</th><th>Issued Date</th><th>Status</th></tr></thead><tbody>
+  {% for item in history %}<tr><td>{{ item.uniform_name }}</td><td>{{ item.staff_name }}</td><td>{{ item.request_date }}</td><td>{{ item.issued_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td></tr>{% else %}<tr id="supervisor-history-empty-row"><td colspan="5">No history records found.</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endblock %}

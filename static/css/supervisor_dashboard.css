@@ -1,0 +1,12 @@
+.supervisor-dashboard { color:#243b53; }
+.stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+.stat-card { background:white; border-radius:10px; padding:20px; box-shadow:0 2px 10px rgba(44,74,111,.08); }
+.stat-value { display:block; font-size:28px; color:#173a70; }
+#uniform-distribution-overview { margin-top:24px; background:white; padding:20px; border-radius:10px; }
+.distribution-overview-table { width:100%; border-collapse:collapse; }
+.distribution-overview-table th,.distribution-overview-table td { padding:12px; border-bottom:1px solid #edf2f7; text-align:left; }
+.status-badge { display:inline-block; padding:5px 10px; border-radius:20px; font-size:12px; }
+.status-pending { background:#fff1cc; color:#9a6700; }
+.status-approved { background:#dff5e7; color:#157a45; }
+.status-rejected { background:#fee4e2; color:#b42318; }
+.status-issued { background:#d9efff; color:#175cd3; }

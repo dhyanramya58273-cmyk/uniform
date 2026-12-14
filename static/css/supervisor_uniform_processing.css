@@ -1,0 +1,5 @@
+.supervisor-uniform-processing-page { color:#243b53; }
+.processing-table { width:100%; border-collapse:collapse; background:white; }
+.processing-table th,.processing-table td { padding:12px; border-bottom:1px solid #edf2f7; }
+.btn-issue-uniform { background:#dcebff; color:#1d56a6; border:1px solid #91b8ed; padding:7px 10px; border-radius:5px; }
+.btn-complete-distribution { background:#dff5f5; color:#087e8b; border:1px solid #91d4d7; padding:7px 10px; border-radius:5px; }

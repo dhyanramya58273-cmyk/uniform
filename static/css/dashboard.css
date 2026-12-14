@@ -1,0 +1,11 @@
+* { box-sizing:border-box; }
+.portal-page { margin:0; display:flex; min-height:100vh; background:#eef5ff; font-family:Arial,sans-serif; }
+.sidebar { width:260px; background:white; display:flex; flex-direction:column; padding:20px; border-right:1px solid #dbe7f5; }
+.brand { color:#173a70; font-size:18px; margin-bottom:24px; }
+.nav-menu ul { list-style:none; padding:0; margin:0; }
+.nav-menu a { display:block; padding:12px 14px; color:#4b6079; text-decoration:none; border-radius:6px; margin:4px 0; }
+.nav-menu a.active { background:#dcebff; color:#1d56a6; font-weight:bold; }
+.main-content { flex:1; padding:28px 36px; }
+.user-profile { margin-top:auto; padding-top:16px; border-top:1px solid #e5edf7; }
+.avatar { width:36px; height:36px; display:inline-flex; align-items:center; justify-content:center; background:#dcebff; border-radius:50%; color:#1d56a6; }
+.logout-link { display:block; margin-top:12px; background:#e7f1ff; color:#1d56a6; text-decoration:none; padding:10px; text-align:center; border-radius:6px; }

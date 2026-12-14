@@ -1,0 +1,18 @@
+{% extends "staff_base.html" %}
+{% set active_page = "browse" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff_browse_uniforms.css') }}">{% endblock %}
+{% block content %}
+<div id="staff-browse-uniforms-page" class="staff-browse-uniforms-page">
+  <h1 id="browse-uniforms-title">Browse Uniforms</h1>
+  <p id="browse-uniforms-subtitle">View uniforms and apply from the table.</p>
+  <form id="staff-browse-filter-form" class="browse-filters" method="get">
+    <input id="browse-search-input" name="search" placeholder="Search by uniform name or category" value="{{ search }}">
+    <select id="browse-filter-size" name="size" onchange="this.form.submit()"><option value="">All Sizes</option>{% for size in size_options %}<option value="{{ size }}" {% if size_filter==size %}selected{% endif %}>{{ size }}</option>{% endfor %}</select>
+    <select id="browse-filter-status" name="status" onchange="this.form.submit()"><option value="Active" {% if status_filter=='Active' %}selected{% endif %}>Active</option><option value="">All Status</option><option value="Inactive" {% if status_filter=='Inactive' %}selected{% endif %}>Inactive</option></select>
+  </form>
+  <table id="staff-browse-uniforms-table" class="browse-uniforms-table">
+    <thead><tr><th>Uniform ID</th><th>Uniform Name</th><th>Size</th><th>Category</th><th>Quantity</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>{% for uniform in uniforms %}<tr><td>UNI-{{ '%03d' % uniform.id }}</td><td>{{ uniform.uniform_name }}</td><td>{{ uniform.size }}</td><td>{{ uniform.category }}</td><td>{{ uniform.quantity }}</td><td><span class="status-badge status-{{ uniform.status_class }}">{{ uniform.status_label }}</span></td><td>{% if uniform.status in ['Active','Available'] %}<a id="apply-uniform-{{ uniform.id }}-btn" class="btn-apply" href="/staff/uniforms/{{ uniform.id }}/request">Apply</a>{% else %}—{% endif %}</td></tr>{% else %}<tr id="browse-uniforms-empty-row"><td colspan="7">No uniforms found.</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+{% endblock %}

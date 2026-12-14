@@ -1,0 +1,15 @@
+{% extends "staff_base.html" %}
+{% set active_page = "history" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff_history.css') }}">{% endblock %}
+{% block content %}
+<div id="staff-history-page" class="staff-history-page">
+  <h1 id="staff-history-title">History</h1><p id="staff-history-subtitle">Your uniform request and issuance history.</p>
+  <form id="staff-history-filter-form" class="history-filters" method="get">
+    <input id="history-filter-date" name="date" type="date" value="{{ date_filter }}">
+    <select id="history-filter-status" name="status" onchange="this.form.submit()">{% for status in status_options %}<option value="{{ status }}" {% if status_filter==status %}selected{% endif %}>{{ 'All Status' if status=='all' else status }}</option>{% endfor %}</select>
+  </form>
+  <table id="staff-history-table" class="history-table"><thead><tr><th>Uniform Name</th><th>Request Date</th><th>Issued Date</th><th>Status</th></tr></thead><tbody>
+  {% for item in history %}<tr><td>{{ item.uniform_name }}</td><td>{{ item.request_date }}</td><td>{{ item.issued_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td></tr>{% else %}<tr id="staff-history-empty-row"><td colspan="4">No history records found.</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endblock %}

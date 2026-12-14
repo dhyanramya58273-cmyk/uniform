@@ -1,0 +1,6 @@
+.staff-request-uniform-page { color:#243b53; }
+.uniform-request-form { max-width:620px; background:white; border-radius:10px; padding:24px; display:flex; flex-direction:column; gap:10px; }
+.uniform-request-form select,.uniform-request-form textarea { padding:10px; border:1px solid #d8e4f1; border-radius:6px; }
+.uniform-request-form textarea { min-height:100px; }
+.btn-submit-request { background:#1d56a6; color:white; border:0; padding:11px; border-radius:6px; }
+.message.error { color:#b42318; background:#fee4e2; padding:10px; border-radius:6px; }

@@ -1,0 +1,34 @@
+{% extends "supervisor_base.html" %}
+{% set active_page = "uniforms" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_uniforms.css') }}">{% endblock %}
+{% block content %}
+<div id="supervisor-uniforms-page" class="supervisor-uniforms-page">
+  <div class="page-header-row"><div><h1 id="supervisor-uniforms-title">Uniforms</h1><p id="supervisor-uniforms-subtitle">Manage uniform inventory.</p></div><a id="add-uniform-btn" class="btn-add-uniform" href="/supervisor/uniforms/add">Add Uniform</a></div>
+  {% for category, message in get_flashed_messages(with_categories=true) %}<div class="message {{ category }}">{{ message }}</div>{% endfor %}
+  <section id="uniforms-table-section" class="uniforms-table-card">
+    <form id="uniforms-filter-form" class="uniforms-filters" method="get">
+      <input id="uniforms-search-input" name="search" placeholder="Search by uniform name or category" value="{{ search }}">
+      <select id="filter-size" name="size" onchange="this.form.submit()"><option value="">All Sizes</option>{% for size in size_options %}<option value="{{ size }}" {% if size_filter == size %}selected{% endif %}>{{ size }}</option>{% endfor %}</select>
+      <select id="filter-status" name="status" onchange="this.form.submit()"><option value="">All Status</option>{% for status in ['Active','Inactive'] %}<option value="{{ status }}" {% if status_filter == status %}selected{% endif %}>{{ status }}</option>{% endfor %}</select>
+    </form>
+    <table id="uniforms-table" class="uniforms-table">
+      <thead><tr><th>Uniform ID</th><th>Uniform Name</th><th>Size</th><th>Category</th><th>Quantity</th><th>Status</th><th>Actions</th></tr></thead>
+      <tbody>
+      {% for uniform in uniforms %}
+        <tr><td>UNI-{{ '%03d' % uniform.id }}</td><td>{{ uniform.uniform_name }}</td><td>{{ uniform.size }}</td><td>{{ uniform.category }}</td><td>{{ uniform.quantity }}</td><td><span class="status-badge status-{{ uniform.status_class }}">{{ uniform.status_label }}</span></td><td><a id="edit-uniform-{{ uniform.id }}-btn" class="btn-action btn-edit" href="/supervisor/uniforms/{{ uniform.id }}/edit">Edit</a><button id="delete-uniform-{{ uniform.id }}-btn" type="button" class="btn-action btn-delete delete-uniform-trigger" data-uniform-id="{{ uniform.id }}">Delete</button></td></tr>
+      {% else %}
+        <tr id="uniforms-empty-row"><td colspan="7">No uniforms found.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  <div id="delete-modal-overlay" class="delete-modal-overlay is-hidden">
+    <div id="delete-modal" class="delete-modal"><h2 id="delete-modal-title">Delete Uniform</h2><p id="delete-modal-message">Delete this uniform?</p><button id="delete-modal-cancel-btn" type="button" class="btn-modal-cancel">Cancel</button><form id="confirm-delete-uniform-form" method="post"><button id="confirm-delete-btn" type="submit" class="btn-modal-delete">Delete</button></form></div>
+  </div>
+</div>
+<script>
+const overlay=document.getElementById('delete-modal-overlay');
+document.querySelectorAll('.delete-uniform-trigger').forEach(button=>button.addEventListener('click',()=>{document.getElementById('confirm-delete-uniform-form').action='/supervisor/uniforms/'+button.dataset.uniformId+'/delete';overlay.classList.remove('is-hidden')}));
+document.getElementById('delete-modal-cancel-btn').addEventListener('click',()=>overlay.classList.add('is-hidden'));
+</script>
+{% endblock %}

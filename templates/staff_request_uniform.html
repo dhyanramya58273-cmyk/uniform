@@ -1,0 +1,16 @@
+{% extends "staff_base.html" %}
+{% set active_page = "browse" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff_request_uniform.css') }}">{% endblock %}
+{% block content %}
+<div id="staff-request-uniform-page" class="staff-request-uniform-page">
+  <h1 id="uniform-request-title">Submit Uniform Request</h1>
+  {% for category, message in get_flashed_messages(with_categories=true) %}<div class="message {{ category }}">{{ message }}</div>{% endfor %}
+  <form id="uniform-request-form" class="uniform-request-form" method="post" novalidate>
+    <label for="request-uniform-select">Uniform</label>
+    <select id="request-uniform-select" name="uniform_id"><option value="">Select uniform</option>{% for uniform in uniform_options %}<option value="{{ uniform.id }}" {% if selected_uniform_id==uniform.id %}selected{% endif %}>{{ uniform.uniform_name }} - {{ uniform.size }}</option>{% endfor %}</select>
+    <label for="request-reason-input">Request Reason</label>
+    <textarea id="request-reason-input" name="request_reason">{{ reason }}</textarea>
+    <button id="submit-uniform-request-btn" class="btn-submit-request" type="submit">Submit Request</button>
+  </form>
+</div>
+{% endblock %}

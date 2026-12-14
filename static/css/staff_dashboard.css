@@ -1,0 +1,9 @@
+.staff-dashboard { color:#243b53; }
+.stats-grid { display:grid; grid-template-columns:repeat(4,1fr); gap:16px; }
+.stat-card { background:white; border-radius:10px; padding:20px; }
+.stat-value { display:block; font-size:28px; color:#173a70; }
+.current-request-status-table { width:100%; border-collapse:collapse; background:white; }
+.current-request-status-table th,.current-request-status-table td { padding:12px; border-bottom:1px solid #edf2f7; }
+.status-badge { display:inline-block; padding:5px 10px; border-radius:20px; }
+.status-pending { background:#fff1cc; color:#9a6700; }
+.status-approved { background:#dff5e7; color:#157a45; }

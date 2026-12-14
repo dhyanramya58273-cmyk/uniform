@@ -1,0 +1,12 @@
+{% extends "supervisor_base.html" %}
+{% set active_page = "requests" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_requests.css') }}">{% endblock %}
+{% block content %}
+<div id="supervisor-requests-page" class="supervisor-requests-page">
+  <h1 id="supervisor-requests-title">Requests</h1><p id="supervisor-requests-subtitle">Approve or reject pending uniform requests.</p>
+  {% for category, message in get_flashed_messages(with_categories=true) %}<div class="message {{ category }}">{{ message }}</div>{% endfor %}
+  <table id="supervisor-requests-table" class="requests-table"><thead><tr><th>Request ID</th><th>Uniform Name</th><th>Staff</th><th>Reason</th><th>Request Date</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+  {% for item in requests %}<tr><td>{{ item.request_id }}</td><td>{{ item.uniform_name }}</td><td>{{ item.staff_name }}</td><td>{{ item.request_reason }}</td><td>{{ item.request_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td><td>{% if item.is_pending %}<form method="post" action="/supervisor/requests/{{ item.id }}/approve"><button id="approve-request-{{ item.id }}-btn" class="btn-approve-request" type="submit">Approve</button></form><form method="post" action="/supervisor/requests/{{ item.id }}/reject"><button id="reject-request-{{ item.id }}-btn" class="btn-reject-request" type="submit">Reject</button></form>{% else %}—{% endif %}</td></tr>{% else %}<tr id="supervisor-requests-empty-row"><td colspan="7">No uniform requests found.</td></tr>{% endfor %}
+  </tbody></table>
+</div>
+{% endblock %}

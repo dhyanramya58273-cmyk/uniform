@@ -1,0 +1,12 @@
+.login-page { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; background:#eaf4ff; font-family:Arial,sans-serif; }
+.login-card { width:400px; padding:32px; background:white; border-radius:12px; text-align:center; box-shadow:0 8px 24px rgba(21,74,140,.12); }
+.login-card h1 { color:#173a70; }
+.login-card p { color:#6680a3; }
+.shirt-icon { font-size:42px; }
+.login-card form { text-align:left; }
+.form-group { margin-bottom:14px; }
+.form-group label { display:block; font-weight:bold; }
+.form-group input { width:100%; box-sizing:border-box; border:0; background:#edf5ff; padding:12px; border-radius:6px; }
+.btn-login { width:100%; border:0; background:#1d56a6; color:white; padding:12px; border-radius:6px; font-weight:bold; }
+.message.error { color:#b42318; background:#fee4e2; padding:8px; border-radius:6px; }
+.message.success { color:#027a48; background:#d1fadf; padding:8px; border-radius:6px; }

@@ -1,0 +1,28 @@
+{% extends "supervisor_base.html" %}
+{% set active_page = "dashboard" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_dashboard.css') }}">{% endblock %}
+{% block content %}
+<div id="supervisor-dashboard-page" class="supervisor-dashboard">
+  <h1 id="supervisor-dashboard-title">Store Supervisor Dashboard</h1>
+  <p id="supervisor-dashboard-subtitle">Overview of uniforms and distribution requests</p>
+  <section id="stats-grid" class="stats-grid">
+    <article id="stat-total-uniforms" class="stat-card"><span>👕</span><strong id="total-uniforms-value" class="stat-value">{{ stats.total_uniforms }}</strong><div>Total Uniforms</div><small>All uniform records</small></article>
+    <article id="stat-available-uniforms" class="stat-card"><span>✓</span><strong id="available-uniforms-value" class="stat-value">{{ stats.available_uniforms }}</strong><div>Available Uniforms</div><small>Active with stock</small></article>
+    <article id="stat-pending-requests" class="stat-card"><span>◷</span><strong id="pending-requests-value" class="stat-value">{{ stats.pending_requests }}</strong><div>Pending Requests</div><small>Awaiting decision</small></article>
+    <article id="stat-active-requests" class="stat-card"><span>!</span><strong id="active-requests-value" class="stat-value">{{ stats.active_requests }}</strong><div>Active Requests</div><small>In progress</small></article>
+  </section>
+  <section id="uniform-distribution-overview">
+    <h2 id="uniform-distribution-overview-title">Uniform Distribution Overview</h2>
+    <table id="uniform-distribution-overview-table" class="distribution-overview-table">
+      <thead><tr><th>Request ID</th><th>Uniform Name</th><th>Staff</th><th>Request Date</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for item in recent_requests %}
+        <tr><td>{{ item.request_id }}</td><td>{{ item.uniform_name }}</td><td>{{ item.staff_name }}</td><td>{{ item.request_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td></tr>
+      {% else %}
+        <tr id="supervisor-dashboard-empty-row"><td colspan="5">No recent uniform requests.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends "staff_base.html" %}
+{% set active_page = "dashboard" %}
+{% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff_dashboard.css') }}">{% endblock %}
+{% block content %}
+<div id="staff-dashboard-page" class="staff-dashboard">
+  <h1 id="staff-dashboard-title">Staff Member Dashboard</h1>
+  <p id="staff-dashboard-subtitle">Welcome back, {{ user_name }}!</p>
+  <section id="staff-stats-grid" class="stats-grid">
+    <article id="stat-total-requests" class="stat-card"><strong id="total-requests-value" class="stat-value">{{ stats.total_requests }}</strong><div>Total Requests</div><small>All time</small></article>
+    <article id="stat-approved-requests" class="stat-card"><strong id="approved-requests-value" class="stat-value">{{ stats.approved_requests }}</strong><div>Approved Requests</div><small>Awaiting issuance</small></article>
+    <article id="stat-completed-requests" class="stat-card"><strong id="completed-requests-value" class="stat-value">{{ stats.completed_requests }}</strong><div>Completed Requests</div><small>Distributions completed</small></article>
+    <article id="stat-active-requests" class="stat-card"><strong id="active-requests-value" class="stat-value">{{ stats.active_requests }}</strong><div>Active Requests</div><small>In progress</small></article>
+  </section>
+  <section id="current-uniform-request-status-section">
+    <h2 id="current-uniform-request-status-title">Current Uniform Request Status</h2>
+    <table id="current-uniform-request-status-table" class="current-request-status-table">
+      <thead><tr><th>Request ID</th><th>Uniform Name</th><th>Request Date</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for item in current_requests %}
+        <tr><td>{{ item.request_id }}</td><td>{{ item.uniform_name }}</td><td>{{ item.request_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td></tr>
+      {% else %}
+        <tr id="current-requests-empty-row"><td colspan="4">No current uniform requests found.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+</div>
+{% endblock %}

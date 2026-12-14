@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}Uniform Distribution{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  {% block extra_css %}{% endblock %}
+</head>
+<body class="portal-page">
+  <aside id="supervisor-sidebar" class="sidebar">
+    <div class="brand">👕 <strong>Uniform Distribution</strong></div>
+    <nav id="supervisor-nav" class="nav-menu">
+      <ul>
+        <li><a id="nav-supervisor-dashboard" href="/supervisor/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a></li>
+        <li><a id="nav-supervisor-uniforms" href="/supervisor/uniforms" class="{% if active_page == 'uniforms' %}active{% endif %}">Uniforms</a></li>
+        <li><a id="nav-supervisor-requests" href="/supervisor/requests" class="{% if active_page == 'requests' %}active{% endif %}">Requests</a></li>
+        <li><a id="nav-supervisor-uniform-processing" href="/supervisor/uniform-processing" class="{% if active_page == 'processing' %}active{% endif %}">Uniform Processing</a></li>
+        <li><a id="nav-supervisor-history" href="/supervisor/history" class="{% if active_page == 'history' %}active{% endif %}">History</a></li>
+      </ul>
+    </nav>
+    <div class="user-profile">
+      <div class="avatar">S</div>
+      <div><strong id="supervisor-user-name">{{ session.get('user_name') }}</strong><div>Store Supervisor</div></div>
+      <a id="supervisor-logout-link" class="logout-link" href="/logout">Logout</a>
+    </div>
+  </aside>
+  <main class="main-content">{% block content %}{% endblock %}</main>
+</body>
+</html>

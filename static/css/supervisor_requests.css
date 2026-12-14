@@ -1,0 +1,12 @@
+.supervisor-requests-page { color:#243b53; }
+.requests-table { width:100%; border-collapse:collapse; background:white; }
+.requests-table th,.requests-table td { padding:12px; border-bottom:1px solid #edf2f7; }
+.status-badge { display:inline-block; padding:5px 10px; border-radius:20px; }
+.btn-approve-request { background:#dff5e7; color:#157a45; border:1px solid #98d7af; padding:7px 10px; border-radius:5px; margin:2px; }
+.btn-reject-request { background:#fee4e2; color:#b42318; border:1px solid #f3b4ad; padding:7px 10px; border-radius:5px; margin:2px; }
+.status-completed { background:#eef1f5; color:#667085; }
+.status-pending { background:#fff1cc; color:#9a6700; }
+.status-approved { background:#dff5e7; color:#157a45; }
+.status-rejected { background:#fee4e2; color:#b42318; }
+.status-issued { background:#d9efff; color:#175cd3; }
+.status-under-review { background:#eee7ff; color:#6941c6; }

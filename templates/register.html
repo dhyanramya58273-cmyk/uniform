@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Staff Member Registration</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/register.css') }}">
+</head>
+<body class="register-page">
+  <main id="register-card" class="register-card">
+    <div class="shirt-icon" aria-hidden="true">👕</div>
+    <h1 class="register-heading">Staff Member Registration</h1>
+    <p class="register-subheading">Create your account to request uniforms</p>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="message {{ category }}">{{ message|safe }}</div>
+    {% endfor %}
+    <form id="register-form" class="register-form" method="post" novalidate>
+      <div class="form-group">
+        <label for="name">Name</label>
+        <input id="name" name="name" type="text" value="{{ request.form.get('name','') }}">
+      </div>
+      <div class="form-group">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="{{ request.form.get('email','') }}">
+      </div>
+      <div class="form-group">
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password">
+      </div>
+      <div class="form-group">
+        <label for="employee_id">Employee ID</label>
+        <input id="employee_id" name="employee_id" type="text" value="{{ request.form.get('employee_id','') }}">
+      </div>
+      <button id="register-btn" class="btn-primary" type="submit">Register</button>
+    </form>
+    <p>Already have an account? <a id="login-link" class="login-link" href="/login">Login here</a></p>
+  </main>
+</body>
+</html>
