@@ -115,7 +115,7 @@ def test_phase8_branding_assets_and_all_routes(app):
     client = app.test_client()
 
     # Landing & auth entry pages
-    for path in ("/workspaces", "/login?role=admin", "/demo/supervisor", "/demo/staff/select"):
+    for path in ("/workspaces", "/login?role=admin"):
         r = client.get(path)
         assert r.status_code == 200
         assert b"UniTrack 2.0" in r.data

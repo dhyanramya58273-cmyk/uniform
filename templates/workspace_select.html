@@ -108,8 +108,6 @@
     .role-body h2 { margin: 0; font-size: 18px; color: #0F172A; }
     .role-body p { margin: 0 0 18px; color: #64748B; font-size: 13.5px; }
     .role-cta { font-weight: 600; font-size: 13.5px; color: #0D9488; }
-    .sandbox-note { margin: 22px 0 0; text-align: center; font-size: 13px; color: #94A3B8; }
-    .sandbox-note a { color: #5EEAD4; font-weight: 600; text-decoration: none; }
   </style>
 </head>
 <body class="landing-body">
@@ -156,7 +154,7 @@
         </div>
       </a>
 
-      <a id="card-store-manager" class="role-card" href="{% if is_admin_session %}/supervisor/dashboard{% else %}/demo/manager/select{% endif %}">
+      <a id="card-store-manager" class="role-card" href="{% if is_admin_session %}/supervisor/dashboard{% else %}/enter/manager{% endif %}">
         <div class="role-thumb">
           <img src="{{ url_for('static', filename='images/workspaces/store_manager.webp') }}" alt="Warehouse store manager inspecting uniform inventory shelves with a tablet" loading="lazy">
         </div>
@@ -174,7 +172,7 @@
         </div>
       </a>
 
-      <a id="card-staff-member" class="role-card" href="{% if is_admin_session %}/workspace/select-staff{% else %}/demo/staff/select{% endif %}">
+      <a id="card-staff-member" class="role-card" href="{% if is_admin_session %}/workspace/select-staff{% else %}/enter/staff{% endif %}">
         <div class="role-thumb">
           <img src="{{ url_for('static', filename='images/workspaces/staff_worker.webp') }}" alt="Industrial employee wearing navy work uniform and safety helmet" loading="lazy">
         </div>
@@ -192,7 +190,6 @@
         </div>
       </a>
     </div>
-    <p class="sandbox-note">Just exploring? <a id="link-sample-sandbox" href="/demo/supervisor">Try the Store Manager sample sandbox</a> &mdash; sample data only, no sign-in needed.</p>
   </div>
 </body>
 </html>

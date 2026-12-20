@@ -13,7 +13,7 @@ from models import db
 from controllers.main_controller import main_bp
 from controllers.db_controller import db_bp
 from controllers.auth_controller import auth_bp
-from controllers.demo_sandbox_controller import demo_bp
+from controllers.access_controller import access_bp
 from controllers.admin_controller import admin_bp
 from controllers.supervisor_controller import supervisor_bp
 from controllers.staff_controller import staff_bp
@@ -160,7 +160,7 @@ def create_app():
     app.register_blueprint(main_bp)
     app.register_blueprint(db_bp)
     app.register_blueprint(auth_bp)
-    app.register_blueprint(demo_bp)
+    app.register_blueprint(access_bp)
     app.register_blueprint(admin_bp)
     app.register_blueprint(supervisor_bp)
     app.register_blueprint(staff_bp)

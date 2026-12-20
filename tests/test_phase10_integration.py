@@ -53,7 +53,7 @@ def test_full_workflow(app):
     # 2. Staff dashboard via new Employee ID (explicit local mode only)
     app.config.update(DEMO_MODE=True, LOCAL_EMPLOYEE_ID_ACCESS=True)
     st = app.test_client()
-    r = st.post("/demo/staff/select", data={"csrf_token": _tok(st, "/demo/staff/select"), "employee_code": "077"})
+    r = st.post("/enter/staff", data={"csrf_token": _tok(st, "/enter/staff"), "employee_code": "077"})
     assert r.status_code == 302 and "/staff/dashboard" in r.headers["Location"]
     assert b"Phase Ten" in st.get("/staff/dashboard").data
     assert st.get("/staff/browse-uniforms").status_code == 200
@@ -134,13 +134,18 @@ def test_full_workflow(app):
     _q("UPDATE employees SET employment_status='Inactive' WHERE user_id=:u RETURNING id", u=uid)
     assert "/login" in st.get("/staff/dashboard").headers["Location"]
     st2 = app.test_client()
-    assert st2.post("/demo/staff/select", data={"csrf_token": _tok(st2, "/demo/staff/select"),
+    assert st2.post("/enter/staff", data={"csrf_token": _tok(st2, "/enter/staff"),
                                                 "employee_code": "077"}).status_code == 400
 
     # Local access cannot work off-loopback or with the flag off
-    r = st2.post("/demo/staff/select", data={"csrf_token": _tok(st2, "/demo/staff/select"), "employee_code": "EMP-P71"},
+    r = st2.post("/enter/staff", data={"csrf_token": _tok(st2, "/enter/staff"), "employee_code": "EMP-P71"},
                  environ_base={"REMOTE_ADDR": "203.0.113.9"}, headers={"Host": "unitrack.onrender.com"})
-    assert r.status_code == 400
+    assert r.status_code in (302, 400) and "/staff/dashboard" not in r.headers.get("Location", "")
+    r = st2.post("/enter/staff", data={"csrf_token": _tok(st2, "/enter/staff"), "employee_code": "EMP-P71"},
+                 environ_base={"REMOTE_ADDR": "203.0.113.9"})
+    assert r.status_code == 302 and "/login" in r.headers["Location"]  # remote client: handed to admin sign-in
+    with st2.session_transaction() as sess:
+        assert "user_id" not in sess
     app.config.update(DEMO_MODE=False, LOCAL_EMPLOYEE_ID_ACCESS=False)
 
 
@@ -150,10 +155,13 @@ def test_production_flag_blocked(app, monkeypatch):
     monkeypatch.setenv("RENDER", "true")
     try:
         c = app.test_client()
-        r = c.post("/demo/staff/select", data={"csrf_token": _tok(c, "/demo/staff/select"), "employee_code": "EMP-P71"})
-        assert r.status_code == 400
+        tok = _tok(c, "/login?role=admin")
+        r = c.post("/enter/staff", data={"csrf_token": tok, "employee_code": "EMP-P71"})
+        assert r.status_code == 302 and "/login" in r.headers["Location"]
+        with c.session_transaction() as sess:
+            assert "user_id" not in sess
         monkeypatch.delenv("RENDER")
-        r = c.post("/demo/staff/select", data={"csrf_token": _tok(c, "/demo/staff/select"), "employee_code": "EMP-P71"})
-        assert r.status_code == 302  # control: same request works only in genuine local mode
+        r = c.post("/enter/staff", data={"csrf_token": tok, "employee_code": "EMP-P71"})
+        assert r.status_code == 302 and "/staff/dashboard" in r.headers["Location"]  # control: genuine local mode
     finally:
         app.config.update(DEMO_MODE=False, LOCAL_EMPLOYEE_ID_ACCESS=False)

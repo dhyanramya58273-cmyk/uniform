@@ -75,8 +75,8 @@ procurement, returns and exchanges — with database-enforced integrity and full
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DEMO_MODE` | `true` | Workspace selection page and public sample sandbox |
-| `LOCAL_EMPLOYEE_ID_ACCESS` | `false` | **Local testing only**: Staff Members enter a real Employee ID without a password. Works only with `DEMO_MODE`, on a loopback request, and never on Render. |
+| `DEMO_MODE` | `true` | Workspace selection page (Administrator / Store Manager / Staff Member cards) |
+| `LOCAL_EMPLOYEE_ID_ACCESS` | `false` | **Local only**: Store Managers and Staff Members enter a real Employee ID without a password. Works only with `DEMO_MODE`, on a loopback request, and never on Render; elsewhere those cards go to Administrator sign-in. |
 | `DB_POOL_PRE_PING` | `false` | Re-enable per-checkout connection pings |
 | `DB_POOL_RECYCLE` | `280` | Seconds before pooled connections are recycled |
 

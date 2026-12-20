@@ -377,7 +377,7 @@ def test_02_workspace_switching_validation_and_end_to_end_demo(app):
         assert recon["healthy"] is True
 
 
-def test_03_workspace_selection_landing_and_demo_sandbox(app):
+def test_03_workspace_selection_landing_and_id_entry(app):
     client = app.test_client()
 
     # 1. Landing page (/login and /workspaces) displays 3 role cards and no staff/manager login form
@@ -386,57 +386,20 @@ def test_03_workspace_selection_landing_and_demo_sandbox(app):
     assert b"Administrator" in r_land.data
     assert b"Store Manager" in r_land.data
     assert b"Staff Member" in r_land.data
-    assert b"/demo/manager/select" in r_land.data  # Store Manager card -> Manager ID entry
-    assert b"/demo/supervisor" in r_land.data  # sample sandbox still linked
-    assert b"/demo/staff/select" in r_land.data
+    assert b"/enter/manager" in r_land.data  # Store Manager card -> Manager ID entry
+    assert b"/enter/staff" in r_land.data
+    assert b"/demo/" not in r_land.data and b"andbox" not in r_land.data
     assert b'name="password"' not in r_land.data
 
-    # 2. Unauthenticated Store Manager opens sandbox directly without login page
-    r_mgr = client.get("/demo/supervisor", follow_redirects=False)
-    assert r_mgr.status_code == 200
-    assert b"Store Manager Demonstration Dashboard" in r_mgr.data
-    assert b"Switch Role" in r_mgr.data
+    # 2. The demo sandbox is gone entirely
+    for gone in ("/demo/supervisor", "/demo/staff/select", "/demo/staff/dashboard", "/demo/manager/select"):
+        assert client.get(gone).status_code == 404, gone
 
-    # 3. Unauthenticated Staff Member opens Employee ID entry directly (never redirects to /login!)
-    r_staff_sel = client.get("/demo/staff/select", follow_redirects=False)
-    assert r_staff_sel.status_code == 200
-    assert b"Employee ID" in r_staff_sel.data
-    assert b"Continue" in r_staff_sel.data
-    assert b"Back to Workspace Selection" in r_staff_sel.data
-    assert b"<select" not in r_staff_sel.data
-    assert b"Arjun Verma" not in r_staff_sel.data
-    assert b"DEMO-101" not in r_staff_sel.data
-    assert b"Demonstration Sandbox" not in r_staff_sel.data
-    assert b'name="password"' not in r_staff_sel.data
-
-    demo_csrf = _csrf(client, "/demo/staff/select")
-
-    # Invalid & inactive demo Employee IDs rejected with clear error
-    r_bad_id = client.post("/demo/staff/select", data={"csrf_token": demo_csrf, "employee_code": "UNKNOWN-999"})
-    assert r_bad_id.status_code == 400
-    assert b"Invalid or inactive demonstration Employee ID" in r_bad_id.data
-
-    r_inact_id = client.post("/demo/staff/select", data={"csrf_token": demo_csrf, "employee_code": "DEMO-104"})
-    assert r_inact_id.status_code == 400
-    assert b"Invalid or inactive demonstration Employee ID" in r_inact_id.data
-
-    # Valid demo Employee ID (case-insensitive + trimmed) opens dashboard directly
-    r_enter = client.post(
-        "/demo/staff/select",
-        data={"csrf_token": demo_csrf, "employee_code": "  demo-102  "},
-        follow_redirects=True,
-    )
-    assert r_enter.status_code == 200
-    assert b"Priya Nair" in r_enter.data
-
-    # Submit sample request in sandbox, approve & issue in Store Manager sandbox
-    r_sreq = client.post(
-        "/demo/staff/request",
-        data={"csrf_token": demo_csrf, "sku": "DEMO-SHIRT-L"},
-        follow_redirects=True,
-    )
-    assert r_sreq.status_code == 200
-    assert b"Demo request #" in r_sreq.data
+    # 3. Without local Employee ID access, both cards hand over to Administrator sign-in (no sample data)
+    r_mgr = client.get("/enter/manager", follow_redirects=False)
+    assert r_mgr.status_code == 302 and "next=supervisor" in r_mgr.headers["Location"]
+    r_staff_sel = client.get("/enter/staff", follow_redirects=False)
+    assert r_staff_sel.status_code == 302 and "next=staff" in r_staff_sel.headers["Location"]
 
     # Real production/DB endpoints remain strictly protected from unauthenticated demo users
     assert client.get("/admin/employees", follow_redirects=False).status_code == 302
@@ -479,12 +442,12 @@ def test_03_workspace_selection_landing_and_demo_sandbox(app):
     assert b'<select id="demo-employee-select"' not in r_adm_emp.data
     assert b'EMP-ALICE' in r_adm_emp.data
 
-    # Authenticated Administrator visiting /demo/staff/select or /demo/supervisor is redirected to live workspace
-    r_demo_redir = client.get("/demo/staff/select", follow_redirects=False)
+    # Authenticated Administrator visiting the ID entry pages goes straight to the live workspaces
+    r_demo_redir = client.get("/enter/staff", follow_redirects=False)
     assert r_demo_redir.status_code == 302
     assert "/workspace/select-staff" in r_demo_redir.headers["Location"]
 
-    r_sup_redir = client.get("/demo/supervisor", follow_redirects=False)
+    r_sup_redir = client.get("/enter/manager", follow_redirects=False)
     assert r_sup_redir.status_code == 302
     assert "/supervisor/dashboard" in r_sup_redir.headers["Location"]
 
@@ -517,9 +480,10 @@ def test_04_leading_zero_numeric_codes_and_new_employee_selection(app):
             )
 
     client = app.test_client()
-    # Unauthenticated demo cannot access live '045'
-    demo_csrf = _csrf(client, "/demo/staff/select")
-    assert client.post("/demo/staff/select", data={"csrf_token": demo_csrf, "employee_code": "045"}).status_code == 400
+    # Without local access, a real ID never opens a session (handed to admin sign-in)
+    demo_csrf = _csrf(client, "/login?role=admin")
+    r_045 = client.post("/enter/staff", data={"csrf_token": demo_csrf, "employee_code": "045"})
+    assert r_045.status_code == 302 and "/login" in r_045.headers["Location"]
 
     # Authenticated Administrator can select all leading-zero & unassigned-dept active staff codes
     adm_csrf = _csrf(client, "/login?role=admin")
@@ -560,21 +524,22 @@ def test_05_local_only_staff_employee_id_entry(app):
         # Flag off: real codes are not accepted on the public demo entry
         app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = False
         c0 = app.test_client()
-        t0 = _csrf(c0, "/demo/staff/select")
-        assert c0.post("/demo/staff/select", data={"csrf_token": t0, "employee_code": "045"}).status_code == 400
+        t0 = _csrf(c0, "/login?role=admin")
+        r0 = c0.post("/enter/staff", data={"csrf_token": t0, "employee_code": "045"})
+        assert r0.status_code == 302 and "/login" in r0.headers["Location"]
 
         app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = True
         # Non-loopback client is refused even with the flag on
         cr = app.test_client()
-        tr = _csrf(cr, "/demo/staff/select")
-        r_remote = cr.post("/demo/staff/select", data={"csrf_token": tr, "employee_code": "045"},
+        tr = _csrf(cr, "/enter/staff")
+        r_remote = cr.post("/enter/staff", data={"csrf_token": tr, "employee_code": "045"},
                            environ_base={"REMOTE_ADDR": "10.1.2.3"})
-        assert r_remote.status_code == 400
+        assert r_remote.status_code == 302 and "/login" in r_remote.headers["Location"]
 
         client = app.test_client()
         for code, name in [("045", b"Asha Rao"), ("22", b"Bala Iyer"), ("69", b"Dev Menon"), ("042", b"Chitra Nair")]:
-            tok = _csrf(client, "/demo/staff/select")
-            r = client.post("/demo/staff/select", data={"csrf_token": tok, "employee_code": code})
+            tok = _csrf(client, "/enter/staff")
+            r = client.post("/enter/staff", data={"csrf_token": tok, "employee_code": code})
             assert r.status_code == 302 and "/staff/dashboard" in r.headers["Location"]
             dash = client.get("/staff/dashboard")
             assert dash.status_code == 200 and name in dash.data
@@ -583,18 +548,18 @@ def test_05_local_only_staff_employee_id_entry(app):
             assert "/staff/dashboard" in client.get("/supervisor/dashboard").headers["Location"]
             # Change Employee clears the previous employee session
             r_ch = client.get("/workspace/change-employee")
-            assert "/demo/staff/select" in r_ch.headers["Location"]
+            assert "/enter/staff" in r_ch.headers["Location"]
             with client.session_transaction() as sess:
                 assert "user_id" not in sess and "local_employee_access" not in sess
 
         # Leading zeros preserved; supervisors and inactive staff rejected
         for bad in ("45", "071", "099"):
-            tok = _csrf(client, "/demo/staff/select")
-            assert client.post("/demo/staff/select", data={"csrf_token": tok, "employee_code": bad}).status_code == 400
+            tok = _csrf(client, "/enter/staff")
+            assert client.post("/enter/staff", data={"csrf_token": tok, "employee_code": bad}).status_code == 400
 
         # Disabling the flag invalidates an existing local employee session
-        tok = _csrf(client, "/demo/staff/select")
-        client.post("/demo/staff/select", data={"csrf_token": tok, "employee_code": "045"})
+        tok = _csrf(client, "/enter/staff")
+        client.post("/enter/staff", data={"csrf_token": tok, "employee_code": "045"})
         app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = False
         assert "/login" in client.get("/staff/dashboard").headers["Location"]
     finally:
@@ -609,22 +574,22 @@ def test_06_store_manager_employee_id_entry(app):
         # Flag off: falls back to Administrator sign-in for the Store Manager workspace
         app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = False
         c0 = app.test_client()
-        r0 = c0.get("/demo/manager/select")
+        r0 = c0.get("/enter/manager")
         assert r0.status_code == 302 and "next=supervisor" in r0.headers["Location"]
 
         app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = True
         client = app.test_client()
-        page = client.get("/demo/manager/select")
+        page = client.get("/enter/manager")
         assert page.status_code == 200 and b"Store Manager Workspace" in page.data
         assert b'name="password"' not in page.data
 
         # Staff, inactive and unknown IDs are rejected
         for bad in ("045", "099", "NOPE-1"):
-            tok = _csrf(client, "/demo/manager/select")
-            assert client.post("/demo/manager/select", data={"csrf_token": tok, "employee_code": bad}).status_code == 400
+            tok = _csrf(client, "/enter/manager")
+            assert client.post("/enter/manager", data={"csrf_token": tok, "employee_code": bad}).status_code == 400
 
-        tok = _csrf(client, "/demo/manager/select")
-        r = client.post("/demo/manager/select", data={"csrf_token": tok, "employee_code": "071"})
+        tok = _csrf(client, "/enter/manager")
+        r = client.post("/enter/manager", data={"csrf_token": tok, "employee_code": "071"})
         assert r.status_code == 302 and "/supervisor/dashboard" in r.headers["Location"]
         for path in ("/supervisor/dashboard", "/supervisor/policies", "/supervisor/exceptions"):
             assert client.get(path).status_code == 200, path
@@ -634,7 +599,7 @@ def test_06_store_manager_employee_id_entry(app):
 
         # Change Manager clears the session and returns to manager ID entry
         r_ch = client.get("/workspace/change-employee")
-        assert "/demo/manager/select" in r_ch.headers["Location"]
+        assert "/enter/manager" in r_ch.headers["Location"]
         with client.session_transaction() as sess:
             assert "user_id" not in sess
     finally:

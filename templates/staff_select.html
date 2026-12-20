@@ -28,7 +28,7 @@
     .auth-brand img { width: 34px; height: 34px; }
     .auth-brand strong { font-size: 17px; color: #0F172A; display: block; }
     .auth-brand span { font-size: 12px; color: #64748B; }
-    .demo-pill {
+    .role-pill {
       display: inline-block;
       background: #F0FDFA;
       color: #0F766E;
@@ -49,7 +49,7 @@
       <img src="{{ url_for('static', filename='images/logo-unitrack.svg') }}" alt="UniTrack 2.0">
       <div><strong>UniTrack 2.0</strong><span>Staff Workwear Portal</span></div>
     </div>
-    <span class="demo-pill">Demonstration Mode</span>
+    <span class="role-pill">Staff Member</span>
     <h1>Staff Member Workspace</h1>
     <p class="subtitle">Enter your Employee ID to open your staff dashboard.</p>
 
@@ -57,17 +57,16 @@
       <div class="message {{ category }}">{{ message }}</div>
     {% endfor %}
 
-    <form id="demo-staff-select-form" method="post" action="/demo/staff/select" novalidate>
+    <form id="staff-select-form" method="post" action="/enter/staff" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <div class="form-group">
         <label for="employee-code-input">Employee ID</label>
         <input id="employee-code-input" name="employee_code" type="text" autocomplete="off" placeholder="Enter Employee ID" value="{{ request.form.get('employee_code', '') }}" required>
       </div>
-      <button id="enter-demo-staff-btn" class="btn-navy" style="width:100%;padding:10px;" type="submit">Continue</button>
+      <button id="enter-staff-btn" class="btn-navy" style="width:100%;padding:10px;" type="submit">Continue</button>
     </form>
 
     <div style="margin-top:16px;text-align:center;font-size:13px;">
-      <a id="live-staff-admin-link" href="/login?role=admin&next=staff">Administrator sign-in for live employee IDs</a><br>
       <a id="back-workspaces-link" href="/workspaces">&larr; Back to Workspace Selection</a>
     </div>
   </main>
