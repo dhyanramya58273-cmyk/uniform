@@ -2,32 +2,81 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>{% block title %}Uniform Distribution{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}UniTrack 2.0 — Staff Portal{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erp_system.css') }}">
   {% block extra_css %}{% endblock %}
 </head>
 <body class="portal-page">
-  <aside id="staff-sidebar" class="sidebar">
-    <div class="brand">👕 <strong>Uniform Distribution</strong></div>
-    <nav id="staff-nav" class="nav-menu">
-      <ul>
-        <li><a id="nav-staff-dashboard" href="/staff/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a></li>
-        <li><a id="nav-staff-browse-uniforms" href="/staff/browse-uniforms" class="{% if active_page == 'browse' %}active{% endif %}">Browse Uniforms</a></li>
-        <li><a id="nav-staff-my-requests" href="/staff/my-requests" class="{% if active_page == 'requests' %}active{% endif %}">My Requests</a></li>
-        <li><a id="nav-staff-collection-passes" href="/staff/collection-passes" class="{% if active_page == 'passes' %}active{% endif %}">Collection Passes</a></li>
-        <li><a id="nav-staff-returns-exchanges" href="/staff/returns-exchanges" class="{% if active_page == 'returns_exchanges' %}active{% endif %}">Returns &amp; Exchanges</a></li>
-        <li><a id="nav-staff-exceptions" href="/staff/exceptions" class="{% if active_page == 'exceptions' %}active{% endif %}">Exceptions</a></li>
-        <li><a id="nav-staff-history" href="/staff/history" class="{% if active_page == 'history' %}active{% endif %}">History</a></li>
-        <li><a id="nav-staff-notifications" href="/staff/notifications" class="{% if active_page == 'notifications' %}active{% endif %}">🔔 Notifications ({{ unread_notifications_count }})</a></li>
-        <li><a id="nav-staff-profile" href="/staff/profile" class="{% if active_page == 'profile' %}active{% endif %}">My Profile</a></li>
-      </ul>
-    </nav>
-    <div class="user-profile">
-      <div class="avatar">S</div>
-      <div><strong id="staff-user-name">{{ session.get('user_name') }}</strong><div>Staff Member</div></div>
-      <a id="staff-logout-link" class="logout-link" href="/logout">Logout</a>
+  <div id="erp-shell" class="erp-shell">
+    <aside id="staff-sidebar" class="erp-sidebar sidebar">
+      <a href="/staff/dashboard" class="erp-brand brand">
+        <img src="{{ url_for('static', filename='images/logo-unitrack.svg') }}" alt="UniTrack 2.0">
+        <span class="brand-text">
+          <strong>UniTrack 2.0</strong>
+          <span>Staff Workwear</span>
+        </span>
+      </a>
+      <nav id="staff-nav" class="erp-nav nav-menu" aria-label="Staff navigation">
+        <div class="nav-group-title">Workwear Portal</div>
+        <ul>
+          <li><a id="nav-staff-dashboard" href="/staff/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span class="nav-label">Dashboard</span>
+          </a></li>
+          <li><a id="nav-staff-browse-uniforms" href="/staff/browse-uniforms" class="{% if active_page == 'browse' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/></svg>
+            <span class="nav-label">Browse Uniforms</span>
+          </a></li>
+          <li><a id="nav-staff-my-requests" href="/staff/my-requests" class="{% if active_page == 'requests' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+            <span class="nav-label">My Requests</span>
+          </a></li>
+          <li><a id="nav-staff-collection-passes" href="/staff/collection-passes" class="{% if active_page == 'passes' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg>
+            <span class="nav-label">Collection Passes</span>
+          </a></li>
+          <li><a id="nav-staff-returns-exchanges" href="/staff/returns-exchanges" class="{% if active_page == 'returns_exchanges' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            <span class="nav-label">Returns &amp; Exchanges</span>
+          </a></li>
+          <li><a id="nav-staff-exceptions" href="/staff/exceptions" class="{% if active_page == 'exceptions' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span class="nav-label">Exceptions</span>
+          </a></li>
+          <li><a id="nav-staff-history" href="/staff/history" class="{% if active_page == 'history' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span class="nav-label">History</span>
+          </a></li>
+          <li><a id="nav-staff-notifications" href="/staff/notifications" class="{% if active_page == 'notifications' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            <span class="nav-label">Notifications</span>
+            {% if unread_notifications_count and unread_notifications_count > 0 %}<span class="nav-badge">{{ unread_notifications_count }}</span>{% endif %}
+          </a></li>
+          <li><a id="nav-staff-profile" href="/staff/profile" class="{% if active_page == 'profile' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            <span class="nav-label">My Profile</span>
+          </a></li>
+        </ul>
+      </nav>
+      <div class="sidebar-footer user-profile">
+        <div class="sidebar-user">
+          <div class="sidebar-avatar">S</div>
+          <div class="sidebar-user-meta">
+            <strong id="staff-user-name">{{ acting_employee.full_name if acting_employee else session.get('user_name') }}</strong>
+            <span>Staff Member</span>
+          </div>
+        </div>
+        <a id="staff-logout-link" class="logout-link" href="/logout">Logout</a>
+      </div>
+    </aside>
+
+    <div class="erp-main-col">
+      {% include '_topbar.html' %}
+      <main class="erp-content main-content">{% block content %}{% endblock %}</main>
     </div>
-  </aside>
-  <main class="main-content">{% include '_workspace_header.html' %}{% block content %}{% endblock %}</main>
+  </div>
+  <script src="{{ url_for('static', filename='js/erp_ui.js') }}"></script>
 </body>
 </html>

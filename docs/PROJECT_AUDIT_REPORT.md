@@ -10,7 +10,7 @@
 
 The existing application has already completed an initial MySQL-to-PostgreSQL migration and Render deployment setup, including Werkzeug password hashing (`generate_password_hash` / `check_password_hash`), parameterized SQL via SQLAlchemy `text()`, `INSERT ... RETURNING id`, and row-level locking (`SELECT ... FOR UPDATE`) for uniform issuance.
 
-However, the audit identified **20 concrete architectural, data-integrity, workflow, and security findings**—along with a **live Supabase connectivity outage** (`FATAL: (ENOTFOUND) tenant/user postgres.mrkdxdbcjdnaiisxazke not found`)—that must be addressed before UniTrack 2.0 can serve as a production-grade ADBMS project.
+However, the audit identified **20 concrete architectural, data-integrity, workflow, and security findings**—along with a **live Supabase connectivity outage** (`FATAL: (ENOTFOUND) tenant/user postgres.<project-ref> not found`)—that must be addressed before UniTrack 2.0 can serve as a production-grade ADBMS project.
 
 ### Key Findings Summary
 
@@ -217,7 +217,7 @@ However, the audit identified **20 concrete architectural, data-integrity, workf
 - **Supporting Evidence:**
   - `/test-db` catches exceptions and returns `500` without leaking credentials.
   - However, **none** of the staff or supervisor routes catch `SQLAlchemyError` / `OperationalError`—when Supabase is unreachable (as observed during this audit), `/login`, `/staff/*`, and `/supervisor/*` raise unhandled exceptions (`500`).
-  - Additionally, the live Supabase database is currently unreachable (`FATAL: (ENOTFOUND) tenant/user postgres.mrkdxdbcjdnaiisxazke not found`).
+  - Additionally, the live Supabase database is currently unreachable (`FATAL: (ENOTFOUND) tenant/user postgres.<project-ref> not found`).
 - **Recommended Solution:** Restore/verify the Supabase database connection, add a global `@app.errorhandler(SQLAlchemyError)` handler, and ensure `db.session.rollback()` runs on all failed requests.
 - **Verification Procedure:** Simulate a DB outage and verify `/login` and `/supervisor/dashboard` return a clean error page instead of an unhandled traceback.
 

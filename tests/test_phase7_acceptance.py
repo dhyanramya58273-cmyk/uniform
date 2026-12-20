@@ -149,6 +149,10 @@ def app():
 
 def test_01_to_18_suppliers_po_receiving_and_reorder(app):
     eng = _test_engine()
+    # 42: Migration 008 rollback & re-apply verification (on clean post-008 schema)
+    with eng.begin() as conn:
+        conn.execute(text(R8))
+        conn.execute(text(M8))
     with app.app_context():
         with eng.begin() as conn:
             adm_id = conn.execute(text("SELECT id FROM users WHERE email='p7admin@test.local'")).scalar()
@@ -353,8 +357,3 @@ def test_19_to_42_returns_quarantine_exchanges_and_rollback(app):
         # 40: Reconciliation healthy
         recon = run_reconciliation_checks()
         assert recon["healthy"] is True
-
-        # 42: Rollback 008 + Re-apply 008
-        with eng.begin() as conn:
-            conn.execute(text(R8))
-            conn.execute(text(M8))

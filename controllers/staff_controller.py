@@ -9,7 +9,7 @@ from models.audit_model import (
     mark_notification_read,
 )
 from models.entitlement_model import EXCEPTION_TYPES, create_exception_request, get_exception_requests
-from services.entitlement_service import get_catalog_eligibility_context
+from services.entitlement_service import get_catalog_eligibility_context, get_catalog_eligibility_contexts
 from services.qr_service import (
     generate_collection_pass,
     get_employee_collection_passes,
@@ -28,6 +28,7 @@ from models.catalog_model import (
     get_all_size_labels,
     get_categories,
     get_category_size_charts,
+    get_browse_reference_data,
     get_size_options_by_category,
     get_staff_catalog_products,
     get_variant_detail,
@@ -83,12 +84,12 @@ def browse_uniforms():
         category_id=category_id,
         size_label=size_filter,
     )
-    preferred_map = get_preferred_sizes_map(get_effective_employee_user_id())
+    emp_uid = get_effective_employee_user_id()
+    preferred_map = get_preferred_sizes_map(emp_uid)
+    elig_map = get_catalog_eligibility_contexts(emp_uid, products)
     filtered_products = []
     for product in products:
-        elig_ctx = get_catalog_eligibility_context(
-            get_effective_employee_user_id(), product["product_id"], product["category_id"]
-        )
+        elig_ctx = elig_map[(int(product["product_id"]), int(product["category_id"]))]
         product["eligibility"] = elig_ctx
         if eligible_only and not elig_ctx["eligible"]:
             continue
@@ -107,12 +108,13 @@ def browse_uniforms():
                     break
         filtered_products.append(product)
 
+    ref_categories, ref_sizes, ref_charts = get_browse_reference_data()
     return render_template(
         "staff_browse_uniforms.html",
         products=filtered_products,
-        categories=get_categories(active_only=True),
-        size_options=get_all_size_labels(),
-        size_charts=get_category_size_charts(),
+        categories=ref_categories,
+        size_options=ref_sizes,
+        size_charts=ref_charts,
         search=search,
         category_id=category_id,
         size_filter=size_filter,

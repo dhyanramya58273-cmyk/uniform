@@ -2,39 +2,70 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>Login</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/login.css') }}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UniTrack 2.0 — Sign In</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erp_system.css') }}">
+  <style>
+    body.auth-body {
+      background: linear-gradient(150deg, #0F172A 0%, #1E293B 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .auth-card {
+      width: 100%;
+      max-width: 420px;
+      background: #FFFFFF;
+      border-radius: 14px;
+      padding: 32px 28px;
+      box-shadow: 0 18px 40px rgba(2, 6, 23, 0.3);
+      border-top: 4px solid #0D9488;
+    }
+    .auth-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .auth-brand img { width: 34px; height: 34px; }
+    .auth-brand strong { font-size: 17px; color: #0F172A; display: block; }
+    .auth-brand span { font-size: 12px; color: #64748B; }
+    .auth-card h1 { margin: 0 0 6px; font-size: 21px; color: #0F172A; }
+    .auth-card p.sub { margin: 0 0 20px; color: #64748B; font-size: 13.5px; }
+  </style>
 </head>
-<body class="login-page">
-  <main class="login-card">
-    <div class="shirt-icon" aria-hidden="true">👕</div>
-    <h1>Uniform Distribution</h1>
-    {% if demo_mode %}
-      <p>Administrator Demonstration Mode — Sign in with Administrator credentials</p>
-    {% else %}
-      <p>Login to access your dashboard</p>
-    {% endif %}
+<body class="auth-body">
+  <main class="auth-card">
+    <div class="auth-brand">
+      <img src="{{ url_for('static', filename='images/logo-unitrack.svg') }}" alt="UniTrack 2.0">
+      <div><strong>UniTrack 2.0</strong><span>Enterprise Uniform ERP</span></div>
+    </div>
+    <h1>Administrator Sign In</h1>
+    <p class="sub">{% if demo_mode %}Sign in with Administrator credentials to manage live records.{% else %}Sign in to access your dashboard.{% endif %}</p>
+
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="message {{ category }}">{{ message|safe }}</div>
     {% endfor %}
+
     <form id="login-form" method="post" novalidate>
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" name="next_ws" value="{{ next_ws or 'admin' }}">
       <div class="form-group">
         <label for="email">Email</label>
-        <input id="email" name="email" type="email" value="{{ request.form.get('email','') }}">
+        <input id="email" name="email" type="email" value="{{ request.form.get('email','') }}" required>
       </div>
       <div class="form-group">
         <label for="password">Password</label>
-        <input id="password" name="password" type="password">
+        <input id="password" name="password" type="password" required>
       </div>
-      <button id="login-submit-btn" class="btn-login" type="submit">Login</button>
+      <button id="login-submit-btn" class="btn-primary" style="width:100%;padding:10px;" type="submit">Sign In</button>
     </form>
-    {% if demo_mode %}
-      <p><a id="back-workspaces-link" href="/workspaces">&larr; Back to Workspace Selection</a></p>
-    {% else %}
-      <p>Don't have an account? <a id="register-link" href="/register">Register here</a></p>
-    {% endif %}
+
+    <div style="margin-top:16px;text-align:center;font-size:13px;">
+      {% if demo_mode %}
+        <a id="back-workspaces-link" href="/workspaces">&larr; Back to Workspace Selection</a>
+      {% else %}
+        Don't have an account? <a id="register-link" href="/register">Register here</a>
+      {% endif %}
+    </div>
   </main>
 </body>
 </html>

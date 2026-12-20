@@ -415,3 +415,92 @@ def resolve_employee_eligibility(user_id, product_id, category_id, as_of_date=No
         "employee_id": emp_id,
         "policy": policy,
     }
+
+
+def resolve_employee_eligibility_batch(user_id, product_category_pairs, as_of_date=None):
+    """Batch form of resolve_employee_eligibility for catalog listings: one employee lookup plus one
+    LATERAL rule lookup for all (product_id, category_id) pairs, with identical precedence and
+    messages. Returns {(product_id, category_id): result}."""
+    pairs = list(dict.fromkeys((int(p), int(c)) for p, c in product_category_pairs))
+    if not pairs:
+        return {}
+    check_date = as_of_date or date.today()
+    emp_rows = fetch_records(
+        """
+        SELECT e.id, e.department_id, e.designation_id, e.employment_status, d.is_active
+        FROM employees e
+        LEFT JOIN departments d ON d.id = e.department_id
+        WHERE e.user_id = :uid
+        """,
+        {"uid": int(user_id)},
+    )
+
+    def _all(result):
+        return {pair: dict(result) for pair in pairs}
+
+    if not emp_rows:
+        return _all({"eligible": False, "reason": "Employee profile is missing. Contact your Administrator.",
+                     "employee_id": None, "policy": None})
+    emp_id, dept_id, desig_id, emp_status, dept_active = emp_rows[0]
+    if emp_status != "Active":
+        return _all({"eligible": False, "reason": f"Employee account is {emp_status}.", "employee_id": emp_id, "policy": None})
+    if dept_id is None:
+        return _all({"eligible": False,
+                     "reason": "Your employee profile has no department assigned. Contact your Administrator to assign a department.",
+                     "employee_id": emp_id, "policy": None})
+    if not bool(dept_active):
+        return _all({"eligible": False, "reason": "Your assigned department is currently inactive.",
+                     "employee_id": emp_id, "policy": None})
+
+    params = {"did": int(dept_id), "as_of": check_date.isoformat(), "dsid": desig_id}
+    values = []
+    for i, (pid, cid) in enumerate(pairs):
+        params[f"p{i}"], params[f"c{i}"] = pid, cid
+        values.append(f"(CAST(:p{i} AS INTEGER), CAST(:c{i} AS INTEGER))")
+    rows = fetch_records(
+        f"""
+        SELECT x.pid, x.cid, r.is_eligible, r.policy_id, r.policy_name, r.category_id, r.maximum_quantity,
+               r.renewal_period_months, r.unit_of_measure, r.effective_from, r.effective_until
+        FROM (VALUES {", ".join(values)}) AS x(pid, cid)
+        LEFT JOIN LATERAL (
+            SELECT
+                e.is_eligible, p.id AS policy_id, p.policy_name, p.category_id, p.maximum_quantity,
+                p.renewal_period_months, p.unit_of_measure, p.effective_from, p.effective_until,
+                CASE
+                    WHEN e.designation_id IS NOT NULL AND e.product_id IS NOT NULL THEN 1
+                    WHEN e.designation_id IS NOT NULL AND e.product_id IS NULL THEN 2
+                    WHEN e.designation_id IS NULL AND e.product_id IS NOT NULL THEN 3
+                    ELSE 4
+                END AS specificity
+            FROM department_uniform_eligibility e
+            JOIN uniform_policies p ON p.id = e.policy_id
+            WHERE e.department_id = :did
+              AND p.category_id = x.cid
+              AND p.is_active = TRUE
+              AND p.effective_from <= :as_of
+              AND (p.effective_until IS NULL OR p.effective_until >= :as_of)
+              AND (e.designation_id IS NULL OR e.designation_id = :dsid)
+              AND (e.product_id IS NULL OR e.product_id = x.pid)
+            ORDER BY specificity ASC, p.effective_from DESC, p.id DESC
+            LIMIT 1
+        ) r ON TRUE
+        """,
+        params,
+    )
+    out = {}
+    for r in rows:
+        key = (r[0], r[1])
+        if r[3] is None:
+            out[key] = {"eligible": False,
+                        "reason": "No active uniform eligibility policy covers this category for your department/designation.",
+                        "employee_id": emp_id, "policy": None}
+        elif not bool(r[2]):
+            out[key] = {"eligible": False, "reason": "Your department or designation is marked ineligible for this uniform.",
+                        "employee_id": emp_id, "policy": None}
+        else:
+            out[key] = {"eligible": True, "reason": "Eligible", "employee_id": emp_id, "policy": {
+                "id": r[3], "policy_name": r[4], "category_id": r[5], "maximum_quantity": int(r[6]),
+                "renewal_period_months": int(r[7]), "unit_of_measure": r[8],
+                "effective_from": r[9], "effective_until": r[10],
+            }}
+    return out

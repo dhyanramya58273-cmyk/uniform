@@ -10,8 +10,8 @@
 | Target | Reachable | Notes |
 | :--- | :---: | :--- |
 | **Live Render App** (`https://uniform-1khq.onrender.com`) | **Partial** | `/login` returns `200`; `/test-db` returns `500 {"message":"Database Connection Failed","status":"error"}`. |
-| **Live Supabase DB** (`aws-0-eu-west-1.pooler.supabase.com:5432`) | **No** | `psycopg.OperationalError: FATAL: (ENOTFOUND) tenant/user postgres.mrkdxdbcjdnaiisxazke not found`. |
-| **Supabase REST API** (`https://mrkdxdbcjdnaiisxazke.supabase.co/rest/v1/`) | **No** | `ConnectionError` |
+| **Live Supabase DB** (`<region>.pooler.supabase.com:5432`) | **No** | `psycopg.OperationalError: FATAL: (ENOTFOUND) tenant/user postgres.<project-ref> not found`. |
+| **Supabase REST API** (`https://<project-ref>.supabase.co/rest/v1/`) | **No** | `ConnectionError` |
 | **Local PostgreSQL** (`localhost:5001/uniform_distribution`) | **Yes** | `SELECT 1` succeeded. Existing rows: `users=4`, `uniforms=5`, `uniform_requests=2`, `uniform_history=0`. |
 
 ---

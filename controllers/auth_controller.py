@@ -175,8 +175,7 @@ def switch_workspace():
         return redirect(url_for("admin.dashboard"))
     if workspace == "Store Supervisor":
         return redirect(url_for("supervisor.dashboard"))
-
-    emp_uid = request.form.get("employee_user_id") or session.get("demo_employee_user_id")
+    emp_uid = request.form.get("employee_user_id")
     if emp_uid:
         emp = validate_active_employee_user(emp_uid)
         if not emp:
@@ -184,7 +183,23 @@ def switch_workspace():
             return redirect(url_for("admin.dashboard")), 400
         session["demo_employee_user_id"] = emp["user_id"]
         return redirect(url_for("staff.dashboard", emp_uid=emp["user_id"]))
-    return redirect(url_for("staff.dashboard"))
+    session.pop("demo_employee_user_id", None)
+    return redirect(url_for("auth.select_staff_page"))
+
+
+@admin_required
+def _admin_change_employee():
+    session.pop("demo_employee_user_id", None)
+    session["demo_workspace"] = "Employee"
+    return redirect(url_for("auth.select_staff_page"))
+
+
+@auth_bp.route("/workspace/change-employee")
+def change_employee():
+    if session.get("local_employee_access"):
+        session.clear()  # local Employee ID session: forget the previous employee entirely
+        return redirect(url_for("demo.staff_select"))
+    return _admin_change_employee()
 
 
 @auth_bp.route("/workspace/select-employee", methods=["POST"])

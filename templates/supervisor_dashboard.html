@@ -3,63 +3,101 @@
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/supervisor_dashboard.css') }}">{% endblock %}
 {% block content %}
 <div id="supervisor-dashboard-page" class="supervisor-dashboard">
-  <h1 id="supervisor-dashboard-title">Store Supervisor Dashboard</h1>
-  <p id="supervisor-dashboard-subtitle">Overview of uniforms and distribution requests</p>
+  <div class="erp-breadcrumbs">
+    <span>Store Operations</span> &rsaquo; <strong>Store Manager Dashboard</strong>
+  </div>
+
+  <div class="page-header-row">
+    <div>
+      <h1 id="supervisor-dashboard-title">Store Manager Dashboard</h1>
+      <p id="supervisor-dashboard-subtitle">Warehouse inventory, reservations, requests, and distribution alerts.</p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a href="/supervisor/qr-distribution" class="btn-primary">QR Distribution Station</a>
+      <a href="/supervisor/uniforms" class="btn-secondary">Manage Inventory</a>
+    </div>
+  </div>
+
   <section id="stats-grid" class="stats-grid">
-    <article id="stat-total-uniforms" class="stat-card"><span>👕</span><strong id="total-uniforms-value" class="stat-value">{{ stats.total_uniforms }}</strong><div>Total Uniforms</div><small>All uniform records</small></article>
-    <article id="stat-available-uniforms" class="stat-card"><span>✓</span><strong id="available-uniforms-value" class="stat-value">{{ stats.available_uniforms }}</strong><div>Available Uniforms</div><small>Active with stock</small></article>
-    <article id="stat-pending-requests" class="stat-card"><span>◷</span><strong id="pending-requests-value" class="stat-value">{{ stats.pending_requests }}</strong><div>Pending Requests</div><small>Awaiting decision</small></article>
-    <article id="stat-active-requests" class="stat-card"><span>!</span><strong id="active-requests-value" class="stat-value">{{ stats.active_requests }}</strong><div>Active Requests</div><small>In progress</small></article>
+    <article id="stat-total-uniforms" class="stat-card">
+      <span class="stat-label">Total Uniforms</span>
+      <strong id="total-uniforms-value" class="stat-value">{{ stats.total_uniforms }}</strong>
+      <small>All catalog variants</small>
+    </article>
+    <article id="stat-available-uniforms" class="stat-card">
+      <span class="stat-label">Available Uniforms</span>
+      <strong id="available-uniforms-value" class="stat-value">{{ stats.available_uniforms }}</strong>
+      <small>Active with stock</small>
+    </article>
+    <article id="stat-pending-requests" class="stat-card">
+      <span class="stat-label">Pending Requests</span>
+      <strong id="pending-requests-value" class="stat-value">{{ stats.pending_requests }}</strong>
+      <small>Awaiting review</small>
+    </article>
+    <article id="stat-active-requests" class="stat-card">
+      <span class="stat-label">Active Requests</span>
+      <strong id="active-requests-value" class="stat-value">{{ stats.active_requests }}</strong>
+      <small>In progress</small>
+    </article>
   </section>
-  <section id="uniform-distribution-overview">
-    <h2 id="uniform-distribution-overview-title">Uniform Distribution Overview</h2>
-    <table id="uniform-distribution-overview-table" class="distribution-overview-table">
-      <thead><tr><th>Request ID</th><th>Uniform Name</th><th>Staff</th><th>Request Date</th><th>Status</th></tr></thead>
-      <tbody>
-      {% for item in recent_requests %}
-        <tr><td>{{ item.request_id }}</td><td>{{ item.uniform_name }}</td><td>{{ item.staff_name }}</td><td>{{ item.request_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td></tr>
-      {% else %}
-        <tr id="supervisor-dashboard-empty-row"><td colspan="5">No recent uniform requests.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
-  </section>
-  <section id="supervisor-stock-alerts" style="margin-top:24px;">
-    <h2>Stock Alerts</h2>
-    <table id="stock-alerts-table" class="distribution-overview-table">
-      <thead>
-        <tr>
-          <th>Product</th>
-          <th>SKU</th>
-          <th>Size</th>
-          <th>Category</th>
-          <th>Current Stock</th>
-          <th>Threshold</th>
-          <th>Severity</th>
-          <th>First Detected</th>
-          <th>Status</th>
-          <th>Action</th>
-        </tr>
-      </thead>
-      <tbody>
-        {% for alert in stock_alerts %}
-          <tr>
-            <td><strong>{{ alert.product_name }}</strong></td>
-            <td><code>{{ alert.sku }}</code></td>
-            <td>{{ alert.size_label }}</td>
-            <td>{{ alert.category_name }}</td>
-            <td>{{ alert.current_stock }}</td>
-            <td>{{ alert.reorder_threshold }}</td>
-            <td><span class="status-badge status-{{ 'rejected' if alert.alert_severity == 'OUT_OF_STOCK' else 'pending' }}">{{ alert.alert_severity }}</span></td>
-            <td>{{ alert.first_detected_at }}</td>
-            <td>{{ alert.alert_status }}</td>
-            <td><a href="/supervisor/uniforms/{{ alert.variant_id }}/edit">Restock</a></td>
-          </tr>
+
+  <section id="uniform-distribution-overview" class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 id="uniform-distribution-overview-title" style="margin:0;">Uniform Distribution Overview</h2>
+      <a href="/supervisor/requests" class="btn-secondary" style="padding:5px 10px;font-size:12px;">Review Queue</a>
+    </div>
+    <div class="table-responsive">
+      <table id="uniform-distribution-overview-table" class="distribution-overview-table">
+        <thead><tr><th>Request ID</th><th>Uniform Name</th><th>Staff</th><th>Request Date</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for item in recent_requests %}
+          <tr><td><strong>{{ item.request_id }}</strong></td><td>{{ item.uniform_name }}</td><td>{{ item.staff_name }}</td><td>{{ item.request_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td></tr>
         {% else %}
-          <tr><td colspan="10">No active low-stock or out-of-stock alerts.</td></tr>
+          <tr id="supervisor-dashboard-empty-row"><td colspan="5">No recent uniform requests.</td></tr>
         {% endfor %}
-      </tbody>
-    </table>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="supervisor-stock-alerts" class="card">
+    <h2>Active Stock Alerts</h2>
+    <div class="table-responsive">
+      <table id="stock-alerts-table" class="distribution-overview-table">
+        <thead>
+          <tr>
+            <th>Product</th>
+            <th>SKU</th>
+            <th>Size</th>
+            <th>Category</th>
+            <th>Current Stock</th>
+            <th>Threshold</th>
+            <th>Severity</th>
+            <th>First Detected</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for alert in stock_alerts %}
+            <tr>
+              <td><strong>{{ alert.product_name }}</strong></td>
+              <td><code>{{ alert.sku }}</code></td>
+              <td>{{ alert.size_label }}</td>
+              <td>{{ alert.category_name }}</td>
+              <td>{{ alert.current_stock }}</td>
+              <td>{{ alert.reorder_threshold }}</td>
+              <td><span class="status-badge status-{{ 'rejected' if alert.alert_severity == 'OUT_OF_STOCK' else 'pending' }}">{{ alert.alert_severity }}</span></td>
+              <td>{{ alert.first_detected_at }}</td>
+              <td>{{ alert.alert_status }}</td>
+              <td><a href="/supervisor/uniforms/{{ alert.variant_id }}/edit" class="btn-secondary" style="padding:4px 9px;font-size:12px;">Restock</a></td>
+            </tr>
+          {% else %}
+            <tr><td colspan="10">No active low-stock or out-of-stock alerts.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 </div>
 {% endblock %}

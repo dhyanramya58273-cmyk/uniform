@@ -659,3 +659,28 @@ def get_staff_catalog_products(search="", category_id="", size_label=""):
             products_map[pid]["total_available"] += avail
 
     return list(products_map.values())
+
+
+def get_browse_reference_data():
+    """One round trip for get_categories(True), get_all_size_labels(True) and get_category_size_charts();
+    same filters, ordering and output shapes as those functions."""
+    cats, labels, chart_rows = fetch_records(
+        """
+        SELECT
+            (SELECT COALESCE(json_agg(json_build_array(id, name, description, active) ORDER BY id), '[]')
+               FROM categories WHERE active = TRUE),
+            (SELECT COALESCE(json_agg(x.size_label ORDER BY x.ord ASC, x.size_label ASC), '[]')
+               FROM (SELECT size_label, MIN(sort_order) AS ord FROM size_options
+                      WHERE active = TRUE GROUP BY size_label) x),
+            (SELECT COALESCE(json_agg(json_build_array(c.id, c.name, so.size_label, so.sizing_system)
+                                      ORDER BY c.id ASC, so.sort_order ASC, so.size_label ASC), '[]')
+               FROM categories c JOIN size_options so ON so.category_id = c.id
+              WHERE c.active = TRUE AND so.active = TRUE)
+        """
+    )[0]
+    categories = [{"id": r[0], "name": r[1], "description": r[2] or "", "active": bool(r[3])} for r in cats]
+    charts = {}
+    for cid, cname, slabel, ssys in chart_rows:
+        entry = charts.setdefault(cid, {"category_name": cname, "sizing_system": ssys, "sizes": []})
+        entry["sizes"].append(slabel)
+    return categories, list(labels), charts

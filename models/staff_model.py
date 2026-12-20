@@ -19,21 +19,16 @@ def _parse_iso_date(date_str):
 
 def get_staff_dashboard_stats(user_id):
     uid = int(user_id)
-    total = fetch_records(
-        "SELECT COUNT(*) FROM uniform_requests WHERE user_id = :id", {"id": uid}
-    )[0][0]
-    approved = fetch_records(
-        "SELECT COUNT(*) FROM uniform_requests WHERE user_id = :id AND status = 'Approved'",
+    total, approved, completed, active = fetch_records(
+        """
+        SELECT COUNT(*),
+               COUNT(*) FILTER (WHERE status = 'Approved'),
+               COUNT(*) FILTER (WHERE status = 'Completed'),
+               COUNT(*) FILTER (WHERE status NOT IN ('Rejected', 'Completed', 'Cancelled'))
+        FROM uniform_requests WHERE user_id = :id
+        """,
         {"id": uid},
-    )[0][0]
-    completed = fetch_records(
-        "SELECT COUNT(*) FROM uniform_requests WHERE user_id = :id AND status = 'Completed'",
-        {"id": uid},
-    )[0][0]
-    active = fetch_records(
-        "SELECT COUNT(*) FROM uniform_requests WHERE user_id = :id AND status NOT IN ('Rejected', 'Completed', 'Cancelled')",
-        {"id": uid},
-    )[0][0]
+    )[0]
     entitlements = get_employee_entitlements_summary(uid)
     exceptions = get_exception_requests(user_id=uid)
     return {

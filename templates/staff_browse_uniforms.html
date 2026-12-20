@@ -37,15 +37,26 @@
     {% for product in products %}
       <article class="product-card" data-product-id="{{ product.product_id }}">
         <div class="product-media">
-          {% if product.image_url %}
-            <img src="{{ product.image_url }}" alt="{{ product.product_name }}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';">
-            <div class="product-fallback" style="display:none;">
-              <span>{{ product.category_name }}</span>
-            </div>
+          {% set cat_lower = (product.category_name or '')|lower %}
+          {% if 'shoe' in cat_lower or 'boot' in cat_lower or 'foot' in cat_lower %}
+            {% set cat_img = url_for('static', filename='images/catalog/shoes.webp') %}
+          {% elif 'trouser' in cat_lower or 'pant' in cat_lower %}
+            {% set cat_img = url_for('static', filename='images/catalog/trousers.svg') %}
+          {% elif 'jacket' in cat_lower %}
+            {% set cat_img = url_for('static', filename='images/catalog/jacket.svg') %}
+          {% elif 'helmet' in cat_lower %}
+            {% set cat_img = url_for('static', filename='images/catalog/helmet.svg') %}
+          {% elif 'glove' in cat_lower %}
+            {% set cat_img = url_for('static', filename='images/catalog/gloves.svg') %}
+          {% elif 'shirt' in cat_lower or 'coverall' in cat_lower %}
+            {% set cat_img = url_for('static', filename='images/catalog/shirt.webp') %}
           {% else %}
-            <div class="product-fallback">
-              <span>{{ product.category_name }}</span>
-            </div>
+            {% set cat_img = url_for('static', filename='images/catalog/fallback.svg') %}
+          {% endif %}
+          {% if product.image_url %}
+            <img src="{{ product.image_url }}" alt="{{ product.product_name }}" loading="lazy" onerror="this.onerror=null;this.src='{{ cat_img }}';">
+          {% else %}
+            <img src="{{ cat_img }}" alt="{{ product.product_name }} ({{ product.category_name }})" loading="lazy">
           {% endif %}
         </div>
 

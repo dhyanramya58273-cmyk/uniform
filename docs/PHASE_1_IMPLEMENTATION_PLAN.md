@@ -5,7 +5,7 @@
 ---
 
 ## 1. Prerequisites (Before Writing Phase 1 Code)
-1. **Restore / Verify Supabase PostgreSQL:** Confirm why project `mrkdxdbcjdnaiisxazke` returns `ENOTFOUND tenant/user` (resume if paused, or provision a new Supabase project and update `DATABASE_URL` in Render and local `.env`).
+1. **Restore / Verify Supabase PostgreSQL:** Confirm why project `<project-ref>` returns `ENOTFOUND tenant/user` (resume if paused, or provision a new Supabase project and update `DATABASE_URL` in Render and local `.env`).
 2. **Provision Isolated Test Database:** Create a dedicated local test database (`uniform_distribution_test`) so automated `pytest` runs never touch production or development records.
 
 ---

@@ -19,56 +19,49 @@ def _parse_iso_date(date_str):
 
 
 def get_supervisor_dashboard_stats():
-    total = fetch_records("SELECT COUNT(*) FROM uniform_variants")[0][0]
-    available = fetch_records(
+    (
+        total, available, pending, under_review, approved_awaiting, active, lacking_stock,
+        dept_demand, recently_issued,
+    ) = fetch_records(
         """
-        SELECT COUNT(*)
-        FROM uniform_variants v
-        JOIN uniform_products p ON p.id = v.product_id
-        JOIN inventory inv ON inv.variant_id = v.id
-        WHERE p.active = TRUE AND v.active = TRUE
-          AND (inv.on_hand_quantity - inv.reserved_quantity) > 0
+        SELECT
+            (SELECT COUNT(*) FROM uniform_variants),
+            (SELECT COUNT(*)
+               FROM uniform_variants v
+               JOIN uniform_products p ON p.id = v.product_id
+               JOIN inventory inv ON inv.variant_id = v.id
+              WHERE p.active = TRUE AND v.active = TRUE
+                AND (inv.on_hand_quantity - inv.reserved_quantity) > 0),
+            (SELECT COUNT(*) FROM uniform_requests WHERE status = 'Pending'),
+            (SELECT COUNT(*) FROM uniform_requests WHERE status = 'Under Review'),
+            (SELECT COUNT(*) FROM uniform_requests WHERE status = 'Approved'),
+            (SELECT COUNT(*) FROM uniform_requests WHERE status NOT IN ('Rejected', 'Completed', 'Cancelled')),
+            (SELECT COUNT(*)
+               FROM uniform_requests ur
+               JOIN inventory inv ON inv.variant_id = ur.variant_id
+              WHERE ur.status = 'Approved'
+                AND (inv.on_hand_quantity - inv.reserved_quantity) < COALESCE(ur.quantity_requested, 1)),
+            -- Chart/list data folded into the same round trip (JSON row arrays).
+            (SELECT COALESCE(json_agg(json_build_array(x.dept, x.cnt) ORDER BY x.cnt DESC, x.dept ASC), '[]')
+               FROM (SELECT COALESCE(d.department_name, 'Unassigned') AS dept, COUNT(ur.id) AS cnt
+                       FROM uniform_requests ur
+                       LEFT JOIN employees e ON e.user_id = ur.user_id
+                       LEFT JOIN departments d ON d.id = e.department_id
+                      GROUP BY COALESCE(d.department_name, 'Unassigned')) x),
+            (SELECT COALESCE(json_agg(json_build_array(x.id, x.uname, x.sname, x.issued_date) ORDER BY x.rn), '[]')
+               FROM (SELECT ur.id, COALESCE(ur.requested_product_name, p.product_name, u.uniform_name) AS uname,
+                            s.name AS sname, ur.issued_date,
+                            ROW_NUMBER() OVER (ORDER BY ur.issued_date DESC NULLS LAST, ur.id DESC) AS rn
+                       FROM uniform_requests ur
+                       JOIN users s ON s.id = ur.user_id
+                       LEFT JOIN uniform_variants v ON v.id = ur.variant_id
+                       LEFT JOIN uniform_products p ON p.id = v.product_id
+                       LEFT JOIN uniforms u ON u.id = ur.uniform_id
+                      WHERE ur.status IN ('Issued', 'Completed')
+                      ORDER BY ur.issued_date DESC NULLS LAST, ur.id DESC
+                      LIMIT 5) x)
         """
-    )[0][0]
-    pending = fetch_records("SELECT COUNT(*) FROM uniform_requests WHERE status = 'Pending'")[0][0]
-    under_review = fetch_records("SELECT COUNT(*) FROM uniform_requests WHERE status = 'Under Review'")[0][0]
-    approved_awaiting = fetch_records("SELECT COUNT(*) FROM uniform_requests WHERE status = 'Approved'")[0][0]
-    active = fetch_records(
-        "SELECT COUNT(*) FROM uniform_requests WHERE status NOT IN ('Rejected', 'Completed', 'Cancelled')"
-    )[0][0]
-    lacking_stock = fetch_records(
-        """
-        SELECT COUNT(*)
-        FROM uniform_requests ur
-        JOIN inventory inv ON inv.variant_id = ur.variant_id
-        WHERE ur.status = 'Approved'
-          AND (inv.on_hand_quantity - inv.reserved_quantity) < COALESCE(ur.quantity_requested, 1)
-        """
-    )[0][0]
-    dept_demand = fetch_records(
-        """
-        SELECT COALESCE(d.department_name, 'Unassigned') AS dept, COUNT(ur.id) AS cnt
-        FROM uniform_requests ur
-        LEFT JOIN employees e ON e.user_id = ur.user_id
-        LEFT JOIN departments d ON d.id = e.department_id
-        GROUP BY COALESCE(d.department_name, 'Unassigned')
-        ORDER BY cnt DESC, dept ASC
-        """
-    )
-    recently_issued = fetch_records(
-        """
-        SELECT ur.id, COALESCE(ur.requested_product_name, p.product_name, u.uniform_name),
-               s.name, ur.issued_date
-        FROM uniform_requests ur
-        JOIN users s ON s.id = ur.user_id
-        LEFT JOIN uniform_variants v ON v.id = ur.variant_id
-        LEFT JOIN uniform_products p ON p.id = v.product_id
-        LEFT JOIN uniforms u ON u.id = ur.uniform_id
-        WHERE ur.status IN ('Issued', 'Completed')
-        ORDER BY ur.issued_date DESC NULLS LAST, ur.id DESC
-        LIMIT 5
-        """
-    )
+    )[0]
     return {
         "total_uniforms": total,
         "available_uniforms": available,

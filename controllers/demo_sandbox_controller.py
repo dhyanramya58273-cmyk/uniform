@@ -1,6 +1,8 @@
 from copy import deepcopy
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
 
+from controllers.auth_helpers import local_employee_access_allowed, validate_active_employee_by_code
+
 demo_bp = Blueprint("demo", __name__, url_prefix="/demo")
 
 SAMPLE_EMPLOYEES = [
@@ -65,6 +67,8 @@ def supervisor_dashboard():
     guard = _guard_demo_mode()
     if guard:
         return guard
+    if session.get("role") == "Administrator" and session.get("user_id"):
+        return redirect(url_for("supervisor.dashboard"))
     state = _ensure_demo_state()
     return render_template(
         "demo_supervisor.html",
@@ -124,15 +128,32 @@ def staff_select():
     guard = _guard_demo_mode()
     if guard:
         return guard
+    if session.get("role") == "Administrator" and session.get("user_id"):
+        return redirect(url_for("auth.select_staff_page"))
     state = _ensure_demo_state()
     if request.method == "POST":
         raw_code = (request.form.get("employee_code") or "").strip().lower()
         if not raw_code:
             flash("Please enter an Employee ID.", "error")
             return render_template("demo_staff_select.html"), 400
+        if local_employee_access_allowed():
+            # Local testing mode: validate against real employee records (exact code, leading zeros kept).
+            real_emp = validate_active_employee_by_code(request.form.get("employee_code"), roles=("Staff Member",))
+            if not real_emp:
+                flash("Invalid or inactive Employee ID. Please check the ID and try again.", "error")
+                return render_template("demo_staff_select.html"), 400
+            session.clear()  # drop any previous employee/admin identity
+            session["user_id"] = real_emp["user_id"]
+            session["user_name"] = real_emp["full_name"]
+            session["role"] = "Staff Member"
+            session["local_employee_access"] = True
+            return redirect(url_for("staff.dashboard"))
         emp = next((e for e in SAMPLE_EMPLOYEES if e["code"].lower() == raw_code), None)
         if not emp or not emp.get("active", True):
-            flash("Invalid or inactive Employee ID. Please check the ID and try again.", "error")
+            flash(
+                "Invalid or inactive demonstration Employee ID. Sign in as Administrator to access live employee records.",
+                "error",
+            )
             return render_template("demo_staff_select.html"), 400
         state["selected_emp_id"] = emp["id"]
         session.modified = True

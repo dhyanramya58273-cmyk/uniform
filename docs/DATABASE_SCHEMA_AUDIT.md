@@ -15,12 +15,12 @@
 - **MySQL Legacy Check:** No MySQL drivers (`pymysql`), `AUTO_INCREMENT`, or `ON DUPLICATE KEY UPDATE` syntax remain in the repository.
 
 ### Live Supabase Status During Audit
-- **Direct Pooler Check (`aws-0-eu-west-1.pooler.supabase.com:5432`):** Failed with `psycopg.OperationalError: FATAL: (ENOTFOUND) tenant/user postgres.mrkdxdbcjdnaiisxazke not found`.
-- **Supabase REST Check (`https://mrkdxdbcjdnaiisxazke.supabase.co/rest/v1/`):** Failed with `ConnectionError`.
+- **Direct Pooler Check (`<region>.pooler.supabase.com:5432`):** Failed with `psycopg.OperationalError: FATAL: (ENOTFOUND) tenant/user postgres.<project-ref> not found`.
+- **Supabase REST Check (`https://<project-ref>.supabase.co/rest/v1/`):** Failed with `ConnectionError`.
 - **Live Render Health Check (`GET https://uniform-1khq.onrender.com/test-db`):** Returned `500 {"message":"Database Connection Failed","status":"error"}`.
 - **Local PostgreSQL (`localhost:5001/uniform_distribution`):** Reachable (`SELECT 1` succeeded; `users=4`, `uniforms=5`, `uniform_requests=2`, `uniform_history=0`).
 
-Because the Supabase project (`mrkdxdbcjdnaiisxazke`) is currently paused/deleted/unreachable, catalog inspection of RLS, roles, and privileges was verified against the matching local PostgreSQL schema and `database/schema.sql`. Live Supabase RLS and `anon`/`authenticated` grants must be re-verified once the Supabase project is restored.
+Because the Supabase project (`<project-ref>`) is currently paused/deleted/unreachable, catalog inspection of RLS, roles, and privileges was verified against the matching local PostgreSQL schema and `database/schema.sql`. Live Supabase RLS and `anon`/`authenticated` grants must be re-verified once the Supabase project is restored.
 
 ---
 

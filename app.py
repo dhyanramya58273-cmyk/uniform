@@ -55,6 +55,28 @@ def _get_csrf_token():
     return token
 
 
+def _set_pg_actor_context(sa_session, transaction, connection):
+    """Apply actor/workspace context to each new transaction (one round trip)."""
+    if has_request_context():
+        if g.pop("_skip_after_begin_once", False):
+            return  # context applied inline by the session-account query
+        uid = session.get("user_id")
+        corr_id = getattr(g, "correlation_id", "") or ""
+        eff_ws = getattr(g, "effective_workspace", "") or ""
+        on_behalf = getattr(g, "on_behalf_of_user_id", None)
+        obh = str(on_behalf) if on_behalf is not None else ""
+        connection.execute(
+            text(
+                "SELECT set_config('app.actor_user_id', :uid, TRUE), "
+                "set_config('app.correlation_id', :cid, TRUE), "
+                "set_config('app.effective_workspace', :ews, TRUE), "
+                "set_config('app.on_behalf_of_user_id', :obh, TRUE)"
+            ),
+            {"uid": str(uid) if uid is not None else "", "cid": corr_id, "ews": eff_ws, "obh": obh},
+        )
+        g._pg_ws_ctx = (eff_ws, obh)
+
+
 def create_app():
     app = Flask(
         __name__,
@@ -64,11 +86,17 @@ def create_app():
     app.config["SECRET_KEY"] = os.getenv("SECRET_KEY") or secrets.token_hex(32)
     app.config["SQLALCHEMY_DATABASE_URI"] = _build_database_uri()
     app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+    # pool_pre_ping costs one extra network round trip on every request (~300 ms to a remote
+    # Supabase pooler). Recycling connections before the pooler's idle timeout avoids stale
+    # connections without that cost; set DB_POOL_PRE_PING=true to restore pinging.
     app.config["SQLALCHEMY_ENGINE_OPTIONS"] = {
-        "pool_pre_ping": True,
+        "pool_pre_ping": os.getenv("DB_POOL_PRE_PING", "false").lower() == "true",
+        "pool_recycle": int(os.getenv("DB_POOL_RECYCLE", "280")),
+        "pool_use_lifo": True,
         "pool_size": 2,
         "max_overflow": 2,
     }
+    app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 3600  # avoid per-page revalidation of CSS/JS/images
     app.config["CSRF_ENABLED"] = True
     app.config["SESSION_COOKIE_HTTPONLY"] = True
     app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
@@ -78,29 +106,17 @@ def create_app():
     else:
         app.config["DEMO_MODE"] = os.getenv("DEMO_MODE", "true").lower() == "true"
 
+    # Local-only passwordless Staff Member entry by real Employee ID; never enable in production.
+    app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = (
+        os.getenv("LOCAL_EMPLOYEE_ID_ACCESS", "false").lower() == "true"
+        and not os.getenv("RENDER")
+        and not os.getenv("PYTEST_CURRENT_TEST")
+    )
+
     db.init_app(app)
 
-    @event.listens_for(Session, "after_begin")
-    def _set_pg_actor_context(sa_session, transaction, connection):
-        if has_request_context():
-            uid = session.get("user_id")
-            corr_id = getattr(g, "correlation_id", "") or ""
-            eff_ws = getattr(g, "effective_workspace", "") or ""
-            on_behalf = getattr(g, "on_behalf_of_user_id", None)
-            connection.execute(
-                text(
-                    "SELECT set_config('app.actor_user_id', :uid, TRUE), "
-                    "set_config('app.correlation_id', :cid, TRUE), "
-                    "set_config('app.effective_workspace', :ews, TRUE), "
-                    "set_config('app.on_behalf_of_user_id', :obh, TRUE)"
-                ),
-                {
-                    "uid": str(uid) if uid is not None else "",
-                    "cid": corr_id,
-                    "ews": eff_ws,
-                    "obh": str(on_behalf) if on_behalf is not None else "",
-                },
-            )
+    if not event.contains(Session, "after_begin", _set_pg_actor_context):
+        event.listen(Session, "after_begin", _set_pg_actor_context)
 
     @app.context_processor
     def inject_csrf_token():
@@ -109,7 +125,11 @@ def create_app():
 
         ws_ctx = get_workspace_ui_context(app)
         notif_uid = ws_ctx.get("acting_employee_user_id") or session.get("user_id")
-        unread = get_unread_notification_count(notif_uid) if notif_uid else 0
+        pre = g.get("_unread_notifications")  # computed in this request by the account query
+        if notif_uid and pre is not None and pre[0] == notif_uid:
+            unread = pre[1]
+        else:
+            unread = get_unread_notification_count(notif_uid) if notif_uid else 0
         return {
             "csrf_token": _get_csrf_token,
             "unread_notifications_count": unread,

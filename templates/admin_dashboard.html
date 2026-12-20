@@ -1,25 +1,104 @@
 {% extends "admin_base.html" %}
 {% set active_page = "dashboard" %}
 {% block content %}
+<div class="erp-breadcrumbs">
+  <span>Overview</span> &rsaquo; <strong>Administrator Dashboard</strong>
+</div>
+
 <div class="page-header-row">
   <div>
     <h1>Administrator Dashboard</h1>
-    <p>Organization workforce, department, and profile overview.</p>
+    <p>Real-time workforce, inventory, distribution, and procurement overview.</p>
   </div>
-  <a href="/admin/employees/add" class="btn-primary">+ Add Employee</a>
+  <div style="display:flex;gap:10px;flex-wrap:wrap;">
+    <a href="/admin/employees/add" class="btn-primary">+ Add Employee</a>
+    <a href="/admin/procurement" class="btn-secondary">Purchase Orders</a>
+  </div>
 </div>
 
 <div class="stats-grid">
-  <div class="stat-card"><div class="stat-label">Total Employees</div><div class="stat-value">{{ stats.total_employees }}</div></div>
-  <div class="stat-card"><div class="stat-label">Active Employees</div><div class="stat-value">{{ stats.active_employees }}</div></div>
-  <div class="stat-card"><div class="stat-label">Inactive Employees</div><div class="stat-value">{{ stats.inactive_employees }}</div></div>
-  <div class="stat-card"><div class="stat-label">Suspended Employees</div><div class="stat-value">{{ stats.suspended_employees }}</div></div>
-  <div class="stat-card"><div class="stat-label">Active Departments</div><div class="stat-value">{{ stats.total_departments }}</div></div>
-  <div class="stat-card"><div class="stat-label">Store Supervisors</div><div class="stat-value">{{ stats.total_supervisors }}</div></div>
-  <div class="stat-card"><div class="stat-label">Incomplete Profiles</div><div class="stat-value">{{ stats.incomplete_size_profiles }}</div></div>
-  <div class="stat-card"><div class="stat-label">Active Policies</div><div class="stat-value">{{ stats.active_policies }}</div></div>
-  <div class="stat-card"><div class="stat-label">Pending Exceptions</div><div class="stat-value">{{ stats.pending_exceptions }}</div></div>
-  <div class="stat-card"><div class="stat-label">No Policy Assigned</div><div class="stat-value">{{ stats.employees_without_policies }}</div></div>
+  <div class="stat-card"><div class="stat-label">Active Employees</div><div class="stat-value">{{ stats.active_employees }}</div><small>{{ stats.total_employees }} total ({{ stats.inactive_employees }} inactive, {{ stats.suspended_employees }} suspended)</small></div>
+  <div class="stat-card"><div class="stat-label">Departments</div><div class="stat-value">{{ stats.total_departments }}</div><small>{{ stats.total_supervisors }} Store Managers</small></div>
+  <div class="stat-card"><div class="stat-label">Catalog Products</div><div class="stat-value">{{ stats.total_products }}</div><small>{{ stats.total_variants }} active size variants</small></div>
+  <div class="stat-card"><div class="stat-label">Physical Stock</div><div class="stat-value">{{ stats.physical_stock }}</div><small>{{ stats.reserved_stock }} reserved / {{ stats.available_stock }} available</small></div>
+  <div class="stat-card"><div class="stat-label">Pending Requests</div><div class="stat-value">{{ stats.pending_requests }}</div><small>{{ stats.pending_exceptions }} pending exceptions</small></div>
+  <div class="stat-card"><div class="stat-label">Low-Stock Alerts</div><div class="stat-value" style="color:{{ '#DC2626' if stats.low_stock_alerts > 0 else '#0F172A' }};">{{ stats.low_stock_alerts }}</div><small>Active inventory alerts</small></div>
+  <div class="stat-card"><div class="stat-label">Distributions</div><div class="stat-value">{{ stats.total_distributions }}</div><small>Issued &amp; completed requests</small></div>
+  <div class="stat-card"><div class="stat-label">Open Purchase Orders</div><div class="stat-value">{{ stats.pending_purchase_orders }}</div><small>Draft through partial receipt</small></div>
+</div>
+
+<div class="charts-grid">
+  <section class="card">
+    <h2>Inventory Availability by Category</h2>
+    {% set max_cat = (stats.category_availability | map(attribute='value') | max) if stats.category_availability else 0 %}
+    {% if stats.category_availability and max_cat > 0 %}
+      <div class="chart-bar-list">
+        {% for c in stats.category_availability %}
+          <div class="chart-bar-row">
+            <span>{{ c.label }}</span>
+            <div class="chart-bar-track"><div class="chart-bar-fill" style="width:{{ ((c.value / max_cat) * 100)|round(1) }}%;"></div></div>
+            <strong>{{ c.value }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="subtitle">No available inventory records yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Request Status Breakdown</h2>
+    {% set max_req = (stats.request_status_breakdown | map(attribute='value') | max) if stats.request_status_breakdown else 0 %}
+    {% if stats.request_status_breakdown and max_req > 0 %}
+      <div class="chart-bar-list">
+        {% for r in stats.request_status_breakdown %}
+          <div class="chart-bar-row">
+            <span>{{ r.label }}</span>
+            <div class="chart-bar-track"><div class="chart-bar-fill" style="width:{{ ((r.value / max_req) * 100)|round(1) }}%;background:#0F172A;"></div></div>
+            <strong>{{ r.value }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="subtitle">No uniform requests recorded yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Department-Wise Uniform Demand</h2>
+    {% set max_dep = (stats.department_demand | map(attribute='value') | max) if stats.department_demand else 0 %}
+    {% if stats.department_demand and max_dep > 0 %}
+      <div class="chart-bar-list">
+        {% for d in stats.department_demand %}
+          <div class="chart-bar-row">
+            <span>{{ d.label }}</span>
+            <div class="chart-bar-track"><div class="chart-bar-fill" style="width:{{ ((d.value / max_dep) * 100)|round(1) }}%;background:#0D9488;"></div></div>
+            <strong>{{ d.value }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="subtitle">No department demand records yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Uniform Distribution Over Time</h2>
+    {% set max_day = (stats.daily_distributions | map(attribute='value') | max) if stats.daily_distributions else 0 %}
+    {% if stats.daily_distributions and max_day > 0 %}
+      <div class="chart-bar-list">
+        {% for day in stats.daily_distributions %}
+          <div class="chart-bar-row">
+            <span>{{ day.label }}</span>
+            <div class="chart-bar-track"><div class="chart-bar-fill" style="width:{{ ((day.value / max_day) * 100)|round(1) }}%;background:#F59E0B;"></div></div>
+            <strong>{{ day.value }}</strong>
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="subtitle">No dated distribution events recorded yet.</p>
+    {% endif %}
+  </section>
 </div>
 
 <section class="card">

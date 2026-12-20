@@ -3,34 +3,104 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Admin — UniTrack 2.0{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <title>{% block title %}UniTrack 2.0 — Administrator{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erp_system.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/admin_portal.css') }}">
+  {% block extra_css %}{% endblock %}
 </head>
 <body class="portal-page">
-  <aside id="admin-sidebar" class="sidebar">
-    <div class="brand">👕 <strong>UniTrack Admin</strong></div>
-    <nav id="admin-nav" class="nav-menu">
-      <ul>
-        <li><a id="nav-admin-dashboard" href="/admin/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a></li>
-        <li><a id="nav-admin-employees" href="/admin/employees" class="{% if active_page == 'employees' %}active{% endif %}">Employees</a></li>
-        <li><a id="nav-admin-departments" href="/admin/departments" class="{% if active_page == 'departments' %}active{% endif %}">Departments</a></li>
-        <li><a id="nav-admin-designations" href="/admin/designations" class="{% if active_page == 'designations' %}active{% endif %}">Designations</a></li>
-        <li><a id="nav-admin-policies" href="/admin/policies" class="{% if active_page == 'policies' %}active{% endif %}">Allocation Policies</a></li>
-        <li><a id="nav-admin-exceptions" href="/admin/exceptions" class="{% if active_page == 'exceptions' %}active{% endif %}">Exceptions</a></li>
-        <li><a id="nav-admin-audit-logs" href="/admin/audit-logs" class="{% if active_page == 'audit' %}active{% endif %}">Audit Trail</a></li>
-        <li><a id="nav-admin-reports" href="/admin/reports" class="{% if active_page == 'reports' %}active{% endif %}">Inventory Reports</a></li>
-        <li><a id="nav-admin-suppliers" href="/admin/suppliers" class="{% if active_page == 'suppliers' %}active{% endif %}">Suppliers</a></li>
-        <li><a id="nav-admin-procurement" href="/admin/procurement" class="{% if active_page == 'procurement' %}active{% endif %}">Procurement</a></li>
-        <li><a id="nav-admin-users" href="/admin/users" class="{% if active_page == 'users' %}active{% endif %}">Users &amp; Roles</a></li>
-      </ul>
-    </nav>
-    <div class="user-profile">
-      <div class="avatar">A</div>
-      <div><strong id="admin-user-name">{{ session.get('user_name') }}</strong><div>Administrator</div></div>
-      <a id="admin-logout-link" class="logout-link" href="/logout">Logout</a>
+  <div id="erp-shell" class="erp-shell">
+    <aside id="admin-sidebar" class="erp-sidebar sidebar">
+      <a href="/admin/dashboard" class="erp-brand brand">
+        <img src="{{ url_for('static', filename='images/logo-unitrack.svg') }}" alt="UniTrack 2.0">
+        <span class="brand-text">
+          <strong>UniTrack 2.0</strong>
+          <span>Enterprise ERP</span>
+        </span>
+      </a>
+      <nav id="admin-nav" class="erp-nav nav-menu" aria-label="Administrator navigation">
+        <div class="nav-group-title">Overview</div>
+        <ul>
+          <li><a id="nav-admin-dashboard" href="/admin/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span class="nav-label">Dashboard</span>
+          </a></li>
+        </ul>
+
+        <div class="nav-group-title">Workforce</div>
+        <ul>
+          <li><a id="nav-admin-employees" href="/admin/employees" class="{% if active_page == 'employees' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            <span class="nav-label">Employees</span>
+          </a></li>
+          <li><a id="nav-admin-departments" href="/admin/departments" class="{% if active_page == 'departments' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/></svg>
+            <span class="nav-label">Departments</span>
+          </a></li>
+          <li><a id="nav-admin-designations" href="/admin/designations" class="{% if active_page == 'designations' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="8" r="7"/><polyline points="8.21 13.89 7 23 12 20 17 23 15.79 13.88"/></svg>
+            <span class="nav-label">Designations</span>
+          </a></li>
+          <li><a id="nav-admin-users" href="/admin/users" class="{% if active_page == 'users' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            <span class="nav-label">Users &amp; Roles</span>
+          </a></li>
+        </ul>
+
+        <div class="nav-group-title">Uniform Management</div>
+        <ul>
+          <li><a id="nav-admin-policies" href="/admin/policies" class="{% if active_page == 'policies' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            <span class="nav-label">Eligibility &amp; Policies</span>
+          </a></li>
+          <li><a id="nav-admin-exceptions" href="/admin/exceptions" class="{% if active_page == 'exceptions' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+            <span class="nav-label">Exceptions</span>
+          </a></li>
+        </ul>
+
+        <div class="nav-group-title">Procurement</div>
+        <ul>
+          <li><a id="nav-admin-suppliers" href="/admin/suppliers" class="{% if active_page == 'suppliers' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            <span class="nav-label">Suppliers</span>
+          </a></li>
+          <li><a id="nav-admin-procurement" href="/admin/procurement" class="{% if active_page == 'procurement' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+            <span class="nav-label">Purchase Orders</span>
+          </a></li>
+        </ul>
+
+        <div class="nav-group-title">Monitoring</div>
+        <ul>
+          <li><a id="nav-admin-reports" href="/admin/reports" class="{% if active_page == 'reports' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+            <span class="nav-label">Inventory Reports</span>
+          </a></li>
+          <li><a id="nav-admin-audit-logs" href="/admin/audit-logs" class="{% if active_page == 'audit' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            <span class="nav-label">Audit Trail</span>
+          </a></li>
+        </ul>
+      </nav>
+      <div class="sidebar-footer user-profile">
+        <div class="sidebar-user">
+          <div class="sidebar-avatar">A</div>
+          <div class="sidebar-user-meta">
+            <strong id="admin-user-name">{{ session.get('user_name') }}</strong>
+            <span>Administrator</span>
+          </div>
+        </div>
+        <a id="admin-logout-link" class="logout-link" href="/logout">Logout</a>
+      </div>
+    </aside>
+
+    <div class="erp-main-col">
+      {% include '_topbar.html' %}
+      <main class="erp-content main-content">{% block content %}{% endblock %}</main>
     </div>
-  </aside>
-  <main class="main-content">{% include '_workspace_header.html' %}{% block content %}{% endblock %}</main>
+  </div>
+  <script src="{{ url_for('static', filename='js/erp_ui.js') }}"></script>
 </body>
 </html>

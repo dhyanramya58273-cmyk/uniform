@@ -109,3 +109,28 @@ def get_catalog_eligibility_context(user_id, product_id, category_id, as_of_date
         "policy": elig["policy"],
         "balance": balance,
     }
+
+
+def get_catalog_eligibility_contexts(user_id, products, as_of_date=None):
+    """Batch get_catalog_eligibility_context for a catalog page (removes the per-product N+1).
+    Entitlement provisioning and balances are unchanged; they are computed once per policy,
+    since every product under the same policy shares that entitlement."""
+    from models.eligibility_model import resolve_employee_eligibility_batch
+
+    eligs = resolve_employee_eligibility_batch(
+        user_id, [(p["product_id"], p["category_id"]) for p in products], as_of_date=as_of_date
+    )
+    by_policy = {}
+    result = {}
+    for p in products:
+        key = (int(p["product_id"]), int(p["category_id"]))
+        elig = eligs[key]
+        if not elig["eligible"]:
+            result[key] = {"eligible": False, "reason": elig["reason"], "policy": None, "balance": None}
+            continue
+        pol_key = (elig["employee_id"], elig["policy"]["id"])
+        if pol_key not in by_policy:
+            entitlement = get_or_create_entitlement(elig["employee_id"], elig["policy"], as_of_date=as_of_date, commit=True)
+            by_policy[pol_key] = calculate_entitlement_balance(entitlement["id"])
+        result[key] = {"eligible": True, "reason": "Eligible", "policy": elig["policy"], "balance": by_policy[pol_key]}
+    return result

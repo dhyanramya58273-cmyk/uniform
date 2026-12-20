@@ -1,0 +1,72 @@
+<header id="unified-workspace-header" class="erp-topbar">
+  <div class="topbar-left">
+    <button id="mobile-nav-toggle" type="button" class="icon-btn mobile-only" aria-label="Toggle navigation">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
+    <button id="sidebar-collapse-btn" type="button" class="icon-btn desktop-only" aria-label="Collapse sidebar">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/></svg>
+    </button>
+
+    <span class="workspace-pill">
+      Workspace: {{ effective_workspace or session.get('role') or 'Portal' }}
+    </span>
+
+    {% if is_admin_session %}
+      <span style="font-size:12.5px;color:#64748B;">
+        Signed in as <strong style="color:#0F172A;">{{ session.get('user_name') }}</strong> (Administrator)
+      </span>
+    {% endif %}
+
+    {% if is_admin_session and effective_workspace == 'Employee' %}
+      <div class="employee-context-pill">
+        {% if acting_employee %}
+          <span id="selected-employee-display">
+            Selected Employee: <strong>{{ acting_employee.full_name }}</strong>
+            (ID: {{ acting_employee.employee_code }})
+          </span>
+          <a id="change-employee-btn" href="/workspace/change-employee" class="btn-secondary" style="padding:3px 9px;font-size:12px;">Change Employee</a>
+        {% else %}
+          <a id="select-employee-btn" href="/workspace/select-staff" class="btn-primary" style="padding:3px 9px;font-size:12px;">Enter Employee ID</a>
+        {% endif %}
+      </div>
+    {% elif local_employee_session %}
+      <div class="employee-context-pill">
+        <a id="change-employee-btn" href="/workspace/change-employee" class="btn-secondary" style="padding:3px 9px;font-size:12px;">Change Employee</a>
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="topbar-right">
+    {% if is_admin_session %}
+      <form id="workspace-switch-form" method="post" action="/workspace/switch" style="display:flex;align-items:center;gap:6px;margin:0;" data-no-lock="1">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="workspace-select" style="font-size:12px;color:#64748B;font-weight:600;">Workspace:</label>
+        <select id="workspace-select" name="workspace" onchange="this.form.submit()">
+          <option value="Administrator" {% if effective_workspace == 'Administrator' %}selected{% endif %}>Administrator</option>
+          <option value="Store Supervisor" {% if effective_workspace == 'Store Supervisor' %}selected{% endif %}>Store Manager</option>
+          <option value="Employee" {% if effective_workspace == 'Employee' %}selected{% endif %}>Staff Member</option>
+        </select>
+      </form>
+      <a id="switch-workspace-link" href="/workspaces" class="btn-secondary" style="padding:6px 10px;font-size:12px;">Switch Role</a>
+
+      {% if effective_workspace != 'Administrator' %}
+        <form method="post" action="/workspace/switch" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <input type="hidden" name="workspace" value="Administrator">
+          <button id="return-admin-btn" type="submit" class="btn-primary" style="padding:6px 10px;font-size:12px;">Return to Administrator</button>
+        </form>
+      {% endif %}
+    {% endif %}
+
+    {% if effective_workspace == 'Employee' or session.get('role') in ('Staff Member', 'Employee') %}
+      <a href="/staff/notifications" class="icon-btn" aria-label="Notifications" title="Notifications">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        {% if unread_notifications_count and unread_notifications_count > 0 %}
+          <span class="notif-dot">{{ unread_notifications_count }}</span>
+        {% endif %}
+      </a>
+    {% endif %}
+
+    <a id="header-logout-link" href="/logout" class="btn-secondary" style="padding:6px 10px;font-size:12px;">Logout</a>
+  </div>
+</header>

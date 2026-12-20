@@ -2,33 +2,88 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <title>{% block title %}Uniform Distribution{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/dashboard.css') }}">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}UniTrack 2.0 — Store Manager{% endblock %}</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erp_system.css') }}">
   {% block extra_css %}{% endblock %}
 </head>
 <body class="portal-page">
-  <aside id="supervisor-sidebar" class="sidebar">
-    <div class="brand">👕 <strong>Uniform Distribution</strong></div>
-    <nav id="supervisor-nav" class="nav-menu">
-      <ul>
-        <li><a id="nav-supervisor-dashboard" href="/supervisor/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">Dashboard</a></li>
-        <li><a id="nav-supervisor-uniforms" href="/supervisor/uniforms" class="{% if active_page == 'uniforms' %}active{% endif %}">Uniforms</a></li>
-        <li><a id="nav-supervisor-sizes" href="/supervisor/sizes" class="{% if active_page == 'sizes' %}active{% endif %}">Size Options</a></li>
-        <li><a id="nav-supervisor-requests" href="/supervisor/requests" class="{% if active_page == 'requests' %}active{% endif %}">Requests</a></li>
-        <li><a id="nav-supervisor-reservations" href="/supervisor/reservations" class="{% if active_page == 'reservations' %}active{% endif %}">Reservations</a></li>
-        <li><a id="nav-supervisor-uniform-processing" href="/supervisor/uniform-processing" class="{% if active_page == 'processing' %}active{% endif %}">Uniform Processing</a></li>
-        <li><a id="nav-supervisor-qr-distribution" href="/supervisor/qr-distribution" class="{% if active_page == 'qr_distribution' %}active{% endif %}">QR Distribution</a></li>
-        <li><a id="nav-supervisor-procurement" href="/supervisor/procurement" class="{% if active_page == 'procurement' %}active{% endif %}">Procurement</a></li>
-        <li><a id="nav-supervisor-returns-exchanges" href="/supervisor/returns-exchanges" class="{% if active_page == 'returns_exchanges' %}active{% endif %}">Returns &amp; Exchanges</a></li>
-        <li><a id="nav-supervisor-history" href="/supervisor/history" class="{% if active_page == 'history' %}active{% endif %}">History</a></li>
-      </ul>
-    </nav>
-    <div class="user-profile">
-      <div class="avatar">S</div>
-      <div><strong id="supervisor-user-name">{{ session.get('user_name') }}</strong><div>Store Supervisor</div></div>
-      <a id="supervisor-logout-link" class="logout-link" href="/logout">Logout</a>
+  <div id="erp-shell" class="erp-shell">
+    <aside id="supervisor-sidebar" class="erp-sidebar sidebar">
+      <a href="/supervisor/dashboard" class="erp-brand brand">
+        <img src="{{ url_for('static', filename='images/logo-unitrack.svg') }}" alt="UniTrack 2.0">
+        <span class="brand-text">
+          <strong>UniTrack 2.0</strong>
+          <span>Store Operations</span>
+        </span>
+      </a>
+      <nav id="supervisor-nav" class="erp-nav nav-menu" aria-label="Store Manager navigation">
+        <div class="nav-group-title">Operations</div>
+        <ul>
+          <li><a id="nav-supervisor-dashboard" href="/supervisor/dashboard" class="{% if active_page == 'dashboard' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            <span class="nav-label">Dashboard</span>
+          </a></li>
+          <li><a id="nav-supervisor-requests" href="/supervisor/requests" class="{% if active_page == 'requests' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+            <span class="nav-label">Requests</span>
+          </a></li>
+          <li><a id="nav-supervisor-reservations" href="/supervisor/reservations" class="{% if active_page == 'reservations' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            <span class="nav-label">Reservations</span>
+          </a></li>
+          <li><a id="nav-supervisor-qr-distribution" href="/supervisor/qr-distribution" class="{% if active_page == 'qr_distribution' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zM18 18h3v3h-3z"/></svg>
+            <span class="nav-label">QR Distribution</span>
+          </a></li>
+          <li><a id="nav-supervisor-uniform-processing" href="/supervisor/uniform-processing" class="{% if active_page == 'processing' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>
+            <span class="nav-label">Uniform Processing</span>
+          </a></li>
+        </ul>
+
+        <div class="nav-group-title">Inventory &amp; Supply</div>
+        <ul>
+          <li><a id="nav-supervisor-uniforms" href="/supervisor/uniforms" class="{% if active_page == 'uniforms' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg>
+            <span class="nav-label">Inventory</span>
+          </a></li>
+          <li><a id="nav-supervisor-sizes" href="/supervisor/sizes" class="{% if active_page == 'sizes' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><path d="M21 6H3"/><path d="M10 12H3"/><path d="M10 18H3"/></svg>
+            <span class="nav-label">Size Options</span>
+          </a></li>
+          <li><a id="nav-supervisor-procurement" href="/supervisor/procurement" class="{% if active_page == 'procurement' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><rect x="1" y="3" width="15" height="13"/><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg>
+            <span class="nav-label">Procurement</span>
+          </a></li>
+          <li><a id="nav-supervisor-returns-exchanges" href="/supervisor/returns-exchanges" class="{% if active_page == 'returns_exchanges' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            <span class="nav-label">Returns &amp; Exchanges</span>
+          </a></li>
+          <li><a id="nav-supervisor-history" href="/supervisor/history" class="{% if active_page == 'history' %}active{% endif %}">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            <span class="nav-label">History</span>
+          </a></li>
+        </ul>
+      </nav>
+      <div class="sidebar-footer user-profile">
+        <div class="sidebar-user">
+          <div class="sidebar-avatar">M</div>
+          <div class="sidebar-user-meta">
+            <strong id="supervisor-user-name">{{ session.get('user_name') }}</strong>
+            <span>Store Manager</span>
+          </div>
+        </div>
+        <a id="supervisor-logout-link" class="logout-link" href="/logout">Logout</a>
+      </div>
+    </aside>
+
+    <div class="erp-main-col">
+      {% include '_topbar.html' %}
+      <main class="erp-content main-content">{% block content %}{% endblock %}</main>
     </div>
-  </aside>
-  <main class="main-content">{% include '_workspace_header.html' %}{% block content %}{% endblock %}</main>
+  </div>
+  <script src="{{ url_for('static', filename='js/erp_ui.js') }}"></script>
 </body>
 </html>

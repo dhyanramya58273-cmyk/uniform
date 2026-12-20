@@ -3,26 +3,66 @@
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff_dashboard.css') }}">{% endblock %}
 {% block content %}
 <div id="staff-dashboard-page" class="staff-dashboard">
-  <h1 id="staff-dashboard-title">Staff Member Dashboard</h1>
-  <p id="staff-dashboard-subtitle">Welcome back, {{ user_name }}!</p>
+  <div class="erp-breadcrumbs">
+    <span>Workwear Portal</span> &rsaquo; <strong>Staff Dashboard</strong>
+  </div>
+
+  <div class="page-header-row">
+    <div>
+      <h1 id="staff-dashboard-title">Staff Member Dashboard</h1>
+      <p id="staff-dashboard-subtitle">
+        Welcome back, {{ user_name }}!
+        {% if acting_employee %}
+          &middot; ID: <strong>{{ acting_employee.employee_code }}</strong> &middot; {{ acting_employee.department_name }}
+        {% endif %}
+      </p>
+    </div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <a href="/staff/browse-uniforms" class="btn-primary">Browse Catalog</a>
+      <a href="/staff/collection-passes" class="btn-secondary">Collection Passes</a>
+    </div>
+  </div>
+
   <section id="staff-stats-grid" class="stats-grid">
-    <article id="stat-total-requests" class="stat-card"><strong id="total-requests-value" class="stat-value">{{ stats.total_requests }}</strong><div>Total Requests</div><small>All time</small></article>
-    <article id="stat-approved-requests" class="stat-card"><strong id="approved-requests-value" class="stat-value">{{ stats.approved_requests }}</strong><div>Approved Requests</div><small>Awaiting issuance</small></article>
-    <article id="stat-completed-requests" class="stat-card"><strong id="completed-requests-value" class="stat-value">{{ stats.completed_requests }}</strong><div>Completed Requests</div><small>Distributions completed</small></article>
-    <article id="stat-active-requests" class="stat-card"><strong id="active-requests-value" class="stat-value">{{ stats.active_requests }}</strong><div>Active Requests</div><small>In progress</small></article>
+    <article id="stat-total-requests" class="stat-card">
+      <span class="stat-label">Total Requests</span>
+      <strong id="total-requests-value" class="stat-value">{{ stats.total_requests }}</strong>
+      <small>All time</small>
+    </article>
+    <article id="stat-approved-requests" class="stat-card">
+      <span class="stat-label">Approved Requests</span>
+      <strong id="approved-requests-value" class="stat-value">{{ stats.approved_requests }}</strong>
+      <small>Ready for collection pass</small>
+    </article>
+    <article id="stat-completed-requests" class="stat-card">
+      <span class="stat-label">Completed Requests</span>
+      <strong id="completed-requests-value" class="stat-value">{{ stats.completed_requests }}</strong>
+      <small>Distributions completed</small>
+    </article>
+    <article id="stat-active-requests" class="stat-card">
+      <span class="stat-label">Active Requests</span>
+      <strong id="active-requests-value" class="stat-value">{{ stats.active_requests }}</strong>
+      <small>In progress</small>
+    </article>
   </section>
-  <section id="current-uniform-request-status-section">
-    <h2 id="current-uniform-request-status-title">Current Uniform Request Status</h2>
-    <table id="current-uniform-request-status-table" class="current-request-status-table">
-      <thead><tr><th>Request ID</th><th>Uniform Name</th><th>Request Date</th><th>Status</th></tr></thead>
-      <tbody>
-      {% for item in current_requests %}
-        <tr><td>{{ item.request_id }}</td><td>{{ item.uniform_name }}</td><td>{{ item.request_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td></tr>
-      {% else %}
-        <tr id="current-requests-empty-row"><td colspan="4">No current uniform requests found.</td></tr>
-      {% endfor %}
-      </tbody>
-    </table>
+
+  <section id="current-uniform-request-status-section" class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+      <h2 id="current-uniform-request-status-title" style="margin:0;">Current Uniform Request Status</h2>
+      <a href="/staff/my-requests" class="btn-secondary" style="padding:5px 10px;font-size:12px;">View All Requests</a>
+    </div>
+    <div class="table-responsive">
+      <table id="current-uniform-request-status-table" class="current-request-status-table">
+        <thead><tr><th>Request ID</th><th>Uniform Name</th><th>Request Date</th><th>Status</th></tr></thead>
+        <tbody>
+        {% for item in current_requests %}
+          <tr><td><strong>{{ item.request_id }}</strong></td><td>{{ item.uniform_name }}</td><td>{{ item.request_date }}</td><td><span class="status-badge status-{{ item.status_class }}">{{ item.status_label }}</span></td></tr>
+        {% else %}
+          <tr id="current-requests-empty-row"><td colspan="4">No current uniform requests found.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
   </section>
 </div>
 {% endblock %}

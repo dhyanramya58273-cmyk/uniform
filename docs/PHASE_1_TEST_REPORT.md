@@ -33,5 +33,5 @@
 ---
 
 ## Notes
-- Live Supabase (`aws-0-eu-west-1.pooler.supabase.com`) and local `uniform_distribution` were not modified during Phase 1 testing.
+- Live Supabase (`<region>.pooler.supabase.com`) and local `uniform_distribution` were not modified during Phase 1 testing.
 - `tests/test_phase1_acceptance.py` targets `uniform_distribution_test` exclusively.

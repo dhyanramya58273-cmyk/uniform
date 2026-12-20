@@ -12,55 +12,100 @@ VALID_EMP_STATUSES = ("Active", "Inactive", "Suspended")
 
 
 def get_admin_dashboard_stats():
-    total_emp = fetch_records("SELECT COUNT(*) FROM employees")[0][0]
-    active_emp = fetch_records("SELECT COUNT(*) FROM employees WHERE employment_status = 'Active'")[0][0]
-    inactive_emp = fetch_records("SELECT COUNT(*) FROM employees WHERE employment_status = 'Inactive'")[0][0]
-    suspended_emp = fetch_records("SELECT COUNT(*) FROM employees WHERE employment_status = 'Suspended'")[0][0]
-    total_depts = fetch_records("SELECT COUNT(*) FROM departments WHERE is_active = TRUE")[0][0]
-    total_supervisors = fetch_records(
-        "SELECT COUNT(*) FROM users WHERE role = 'Store Supervisor' AND COALESCE(is_active, TRUE) = TRUE"
-    )[0][0]
-    incomplete_profiles = fetch_records(
+    # Single round trip for all scalar counters (each was a separate query before).
+    (
+        total_emp, active_emp, inactive_emp, suspended_emp, total_depts, total_supervisors,
+        incomplete_profiles, active_policies, pending_exceptions, employees_without_policies,
+        prod_count, var_count, stock_on_hand, stock_reserved, stock_available,
+        pending_requests, total_distributions, has_alerts_tbl, has_po_tbl,
+        dept_dist_rows, req_status_rows, cat_stock_rows, dept_demand_rows, daily_dist_rows,
+    ) = fetch_records(
         """
-        SELECT COUNT(*)
-        FROM employees e
-        WHERE e.employment_status = 'Active'
-          AND (
-              e.department_id IS NULL
-              OR e.designation_id IS NULL
-              OR NOT EXISTS (SELECT 1 FROM employee_size_profiles sp WHERE sp.employee_id = e.id)
-          )
+        SELECT
+            (SELECT COUNT(*) FROM employees),
+            (SELECT COUNT(*) FROM employees WHERE employment_status = 'Active'),
+            (SELECT COUNT(*) FROM employees WHERE employment_status = 'Inactive'),
+            (SELECT COUNT(*) FROM employees WHERE employment_status = 'Suspended'),
+            (SELECT COUNT(*) FROM departments WHERE is_active = TRUE),
+            (SELECT COUNT(*) FROM users WHERE role = 'Store Supervisor' AND COALESCE(is_active, TRUE) = TRUE),
+            (SELECT COUNT(*)
+               FROM employees e
+              WHERE e.employment_status = 'Active'
+                AND (
+                    e.department_id IS NULL
+                    OR e.designation_id IS NULL
+                    OR NOT EXISTS (SELECT 1 FROM employee_size_profiles sp WHERE sp.employee_id = e.id)
+                )),
+            (SELECT COUNT(*) FROM uniform_policies WHERE is_active = TRUE),
+            (SELECT COUNT(*) FROM uniform_exception_requests WHERE status = 'Pending'),
+            (SELECT COUNT(*)
+               FROM employees e
+              WHERE e.employment_status = 'Active'
+                AND (
+                    e.department_id IS NULL
+                    OR NOT EXISTS (
+                        SELECT 1
+                        FROM department_uniform_eligibility d
+                        JOIN uniform_policies p ON p.id = d.policy_id
+                        WHERE d.department_id = e.department_id
+                          AND d.is_eligible = TRUE
+                          AND p.is_active = TRUE
+                    )
+                )),
+            (SELECT COUNT(*) FROM uniform_products WHERE active = TRUE),
+            (SELECT COUNT(*) FROM uniform_variants WHERE active = TRUE),
+            (SELECT COALESCE(SUM(on_hand_quantity),0) FROM inventory),
+            (SELECT COALESCE(SUM(reserved_quantity),0) FROM inventory),
+            (SELECT COALESCE(SUM(on_hand_quantity - reserved_quantity),0) FROM inventory),
+            (SELECT COUNT(*) FROM uniform_requests WHERE status IN ('Pending', 'Under Review')),
+            (SELECT COUNT(*) FROM uniform_requests WHERE status IN ('Issued', 'Completed')),
+            to_regclass('public.inventory_alerts') IS NOT NULL,
+            to_regclass('public.purchase_orders') IS NOT NULL,
+            -- Chart datasets (previously five separate round trips), returned as JSON row arrays.
+            (SELECT COALESCE(json_agg(json_build_array(x.department_name, x.emp_count)
+                                      ORDER BY x.emp_count DESC, x.department_name ASC), '[]')
+               FROM (SELECT d.department_name, COUNT(e.id) AS emp_count
+                       FROM departments d
+                       LEFT JOIN employees e ON e.department_id = d.id
+                      GROUP BY d.id, d.department_name) x),
+            (SELECT COALESCE(json_agg(json_build_array(x.status, x.cnt) ORDER BY x.cnt DESC), '[]')
+               FROM (SELECT status, COUNT(*) AS cnt FROM uniform_requests GROUP BY status) x),
+            (SELECT COALESCE(json_agg(json_build_array(x.name, x.avail) ORDER BY x.avail DESC, x.name ASC), '[]')
+               FROM (SELECT c.name, COALESCE(SUM(inv.on_hand_quantity - inv.reserved_quantity), 0) AS avail
+                       FROM categories c
+                       LEFT JOIN uniform_products p ON p.category_id = c.id AND p.active = TRUE
+                       LEFT JOIN uniform_variants v ON v.product_id = p.id AND v.active = TRUE
+                       LEFT JOIN inventory inv ON inv.variant_id = v.id
+                      GROUP BY c.id, c.name) x),
+            (SELECT COALESCE(json_agg(json_build_array(x.dept, x.req_cnt) ORDER BY x.req_cnt DESC), '[]')
+               FROM (SELECT COALESCE(d.department_name, 'Unassigned') AS dept, COUNT(ur.id) AS req_cnt
+                       FROM uniform_requests ur
+                       LEFT JOIN employees e ON e.user_id = ur.user_id
+                       LEFT JOIN departments d ON d.id = e.department_id
+                      GROUP BY COALESCE(d.department_name, 'Unassigned')
+                      ORDER BY req_cnt DESC
+                      LIMIT 8) x),
+            (SELECT COALESCE(json_agg(json_build_array(x.issued_date, x.cnt) ORDER BY x.issued_date DESC), '[]')
+               FROM (SELECT issued_date, COUNT(*) AS cnt
+                       FROM uniform_requests
+                      WHERE issued_date IS NOT NULL
+                      GROUP BY issued_date
+                      ORDER BY issued_date DESC
+                      LIMIT 7) x)
         """
-    )[0][0]
-    dept_dist_rows = fetch_records(
-        """
-        SELECT d.department_name, COUNT(e.id) AS emp_count
-        FROM departments d
-        LEFT JOIN employees e ON e.department_id = d.id
-        GROUP BY d.id, d.department_name
-        ORDER BY emp_count DESC, d.department_name ASC
-        """
-    )
-    active_policies = fetch_records("SELECT COUNT(*) FROM uniform_policies WHERE is_active = TRUE")[0][0]
-    pending_exceptions = fetch_records("SELECT COUNT(*) FROM uniform_exception_requests WHERE status = 'Pending'")[0][0]
-    employees_without_policies = fetch_records(
-        """
-        SELECT COUNT(*)
-        FROM employees e
-        WHERE e.employment_status = 'Active'
-          AND (
-              e.department_id IS NULL
-              OR NOT EXISTS (
-                  SELECT 1
-                  FROM department_uniform_eligibility d
-                  JOIN uniform_policies p ON p.id = d.policy_id
-                  WHERE d.department_id = e.department_id
-                    AND d.is_eligible = TRUE
-                    AND p.is_active = TRUE
-              )
-          )
-        """
-    )[0][0]
+    )[0]
+    stock_totals = (stock_on_hand, stock_reserved, stock_available)
+
+    low_stock_alerts = 0
+    pending_po_count = 0
+    if has_alerts_tbl or has_po_tbl:
+        parts = [
+            "(SELECT COUNT(*) FROM inventory_alerts WHERE alert_status = 'ACTIVE')" if has_alerts_tbl else "0",
+            "(SELECT COUNT(*) FROM purchase_orders WHERE status IN ('Draft', 'Pending Approval', 'Approved', 'Ordered', 'Partially Received'))"
+            if has_po_tbl else "0",
+        ]
+        low_stock_alerts, pending_po_count = fetch_records("SELECT " + ", ".join(parts))[0]
+
     return {
         "total_employees": total_emp,
         "active_employees": active_emp,
@@ -72,6 +117,19 @@ def get_admin_dashboard_stats():
         "active_policies": active_policies,
         "pending_exceptions": pending_exceptions,
         "employees_without_policies": employees_without_policies,
+        "total_products": int(prod_count),
+        "total_variants": int(var_count),
+        "physical_stock": int(stock_totals[0] or 0),
+        "reserved_stock": int(stock_totals[1] or 0),
+        "available_stock": int(stock_totals[2] or 0),
+        "pending_requests": int(pending_requests),
+        "low_stock_alerts": int(low_stock_alerts),
+        "total_distributions": int(total_distributions),
+        "pending_purchase_orders": int(pending_po_count),
+        "request_status_breakdown": [{"label": r[0], "value": int(r[1])} for r in req_status_rows],
+        "category_availability": [{"label": r[0], "value": int(r[1])} for r in cat_stock_rows],
+        "department_demand": [{"label": r[0], "value": int(r[1])} for r in dept_demand_rows],
+        "daily_distributions": [{"label": str(r[0]), "value": int(r[1])} for r in reversed(daily_dist_rows)],
         "department_distribution": [
             {"department_name": r[0], "employee_count": int(r[1])} for r in dept_dist_rows
         ],
@@ -377,19 +435,12 @@ def get_employees_paginated(
         params["etype"] = employment_type
         where += " AND e.employment_type = :etype"
 
-    total = int(
-        fetch_records(f"SELECT COUNT(*) FROM employees e {where}", params)[0][0]
-    )
-    total_pages = max(math.ceil(total / per_page), 1)
-    page_num = min(max(int(page or 1), 1), total_pages)
-    offset = (page_num - 1) * per_page
-
-    rows = fetch_records(
-        f"""
+    page_sql = f"""
         SELECT
             e.id, e.user_id, e.employee_code, e.full_name,
             d.department_name, des.designation_name,
-            e.employment_type, e.employment_status, u.role, u.email
+            e.employment_type, e.employment_status, u.role, u.email,
+            (SELECT COUNT(*) FROM employees e {where}) AS total_count
         FROM employees e
         JOIN users u ON u.id = e.user_id
         LEFT JOIN departments d ON d.id = e.department_id
@@ -397,9 +448,18 @@ def get_employees_paginated(
         {where}
         ORDER BY e.id DESC
         LIMIT :lim OFFSET :off
-        """,
-        {**params, "lim": per_page, "off": offset},
-    )
+    """
+    # Optimistic single round trip: rows and total together for the requested page.
+    page_num = max(int(page or 1), 1)
+    rows = fetch_records(page_sql, {**params, "lim": per_page, "off": (page_num - 1) * per_page})
+    if rows:
+        total = int(rows[0][10])
+    else:
+        total = int(fetch_records(f"SELECT COUNT(*) FROM employees e {where}", params)[0][0])
+    total_pages = max(math.ceil(total / per_page), 1)
+    if page_num > total_pages:  # out-of-range page: clamp like before
+        page_num = total_pages
+        rows = fetch_records(page_sql, {**params, "lim": per_page, "off": (page_num - 1) * per_page})
     items = [
         {
             "id": r[0],

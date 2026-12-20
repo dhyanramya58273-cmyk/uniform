@@ -3,10 +3,13 @@
 
 {% block content %}
 <section class="card" id="printable-receipt" style="max-width:720px;margin:0 auto;padding:28px;background:#ffffff;border:1px solid #cbd5e1;border-radius:10px;">
-  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f2744;padding-bottom:14px;margin-bottom:18px;">
-    <div>
-      <h1 style="margin:0;color:#0f2744;">UniTrack 2.0 — Distribution Receipt</h1>
-      <p style="margin:4px 0 0;color:#475569;">Industrial Uniform Inventory &amp; Distribution Management</p>
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0F172A;padding-bottom:14px;margin-bottom:18px;">
+    <div style="display:flex;align-items:center;gap:12px;">
+      <img src="{{ url_for('static', filename='images/logo-unitrack.svg') }}" alt="UniTrack 2.0" style="width:40px;height:40px;">
+      <div>
+        <h1 style="margin:0;color:#0F172A;font-size:20px;">UniTrack 2.0 — Distribution Receipt</h1>
+        <p style="margin:4px 0 0;color:#64748B;">Industrial Uniform Inventory &amp; Distribution Management</p>
+      </div>
     </div>
     <div style="text-align:right;">
       <strong style="font-size:16px;color:#0d9488;">{{ receipt.receipt_reference }}</strong><br>

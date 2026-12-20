@@ -22,3 +22,17 @@ vnv/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Private database backups / dumps (migrations in database/*.sql stay tracked)
+backups/
+*.dump
+*.backup
+*.bak
+*.sql.gz
+*_backup.sql
+backup_*.sql
+
+# Local tooling & temporary test artefacts
+.claude/launch.json
+*.tmp
+tmp/
