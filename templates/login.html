@@ -39,7 +39,7 @@
       <div><strong>UniTrack 2.0</strong><span>Enterprise Uniform ERP</span></div>
     </div>
     <h1>{% if demo_mode %}Administrator Sign In{% else %}Sign In{% endif %}</h1>
-    <p class="sub">{% if demo_mode %}Sign in with your administrator account.{% else %}Sign in with your account.{% endif %}</p>
+    <p class="sub">{% if demo_mode and next_ws == 'supervisor' %}Sign in with your administrator account to open the Store Manager workspace.{% elif demo_mode %}Sign in with your administrator account.{% else %}Sign in with your account.{% endif %}</p>
 
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="message {{ category }}">{{ message|safe }}</div>

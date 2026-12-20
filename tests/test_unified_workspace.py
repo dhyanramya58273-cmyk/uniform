@@ -386,7 +386,8 @@ def test_03_workspace_selection_landing_and_demo_sandbox(app):
     assert b"Administrator" in r_land.data
     assert b"Store Manager" in r_land.data
     assert b"Staff Member" in r_land.data
-    assert b"/demo/supervisor" in r_land.data
+    assert b"/login?role=admin&next=supervisor" in r_land.data  # Store Manager card -> real workspace via sign-in
+    assert b"/demo/supervisor" in r_land.data  # sample sandbox still linked
     assert b"/demo/staff/select" in r_land.data
     assert b'name="password"' not in r_land.data
 
