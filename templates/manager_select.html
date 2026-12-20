@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UniTrack 2.0 — Store Manager Entry</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='images/favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/erp_system.css') }}">
+  <style>
+    body.auth-body {
+      background: linear-gradient(150deg, #0F172A 0%, #1E293B 100%);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .entry-card {
+      width: 100%;
+      max-width: 430px;
+      background: #FFFFFF;
+      border-radius: 14px;
+      padding: 32px 28px;
+      box-shadow: 0 18px 40px rgba(2, 6, 23, 0.3);
+      border-top: 4px solid #0D9488;
+    }
+    .auth-brand { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .auth-brand img { width: 34px; height: 34px; }
+    .auth-brand strong { font-size: 17px; color: #0F172A; display: block; }
+    .auth-brand span { font-size: 12px; color: #64748B; }
+    .demo-pill {
+      display: inline-block;
+      background: #F0FDFA;
+      color: #0F766E;
+      border: 1px solid #99F6E4;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 10px;
+    }
+    .entry-card h1 { margin: 0 0 6px; font-size: 21px; color: #0F172A; }
+    .entry-card p.subtitle { margin: 0 0 20px; font-size: 13.5px; color: #64748B; }
+  </style>
+</head>
+<body class="auth-body">
+  <main class="entry-card">
+    <div class="auth-brand">
+      <img src="{{ url_for('static', filename='images/logo-unitrack.svg') }}" alt="UniTrack 2.0">
+      <div><strong>UniTrack 2.0</strong><span>Store Operations</span></div>
+    </div>
+    <span class="demo-pill">Store Manager</span>
+    <h1>Store Manager Workspace</h1>
+    <p class="subtitle">Enter your Store Manager Employee ID to open the store workspace.</p>
+
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <div class="message {{ category }}">{{ message }}</div>
+    {% endfor %}
+
+    <form id="manager-select-form" method="post" action="/demo/manager/select" novalidate>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="form-group">
+        <label for="manager-code-input">Employee ID</label>
+        <input id="manager-code-input" name="employee_code" type="text" autocomplete="off" placeholder="Enter Manager Employee ID" value="{{ request.form.get('employee_code', '') }}" required>
+      </div>
+      <button id="enter-manager-btn" class="btn-navy" style="width:100%;padding:10px;" type="submit">Continue</button>
+    </form>
+
+    <div style="margin-top:16px;text-align:center;font-size:13px;">
+      <a id="manager-sandbox-link" href="/demo/supervisor">Try the sample sandbox instead</a><br>
+      <a id="back-workspaces-link" href="/workspaces">&larr; Back to Workspace Selection</a>
+    </div>
+  </main>
+</body>
+</html>

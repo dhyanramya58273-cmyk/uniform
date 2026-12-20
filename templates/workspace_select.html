@@ -150,13 +150,13 @@
               </span>
               <h2>Administrator</h2>
             </div>
-            <p>Manage workforce, departments, uniform policies, suppliers, purchase orders, and audit logs.</p>
+            <p>Add and manage employees, departments and users; monitor reports, stock health and audit logs.</p>
           </div>
           <span class="role-cta">{% if is_admin_session %}Open Administrator Workspace{% else %}Sign In as Administrator{% endif %} &rarr;</span>
         </div>
       </a>
 
-      <a id="card-store-manager" class="role-card" href="{% if is_admin_session %}/supervisor/dashboard{% else %}/login?role=admin&next=supervisor{% endif %}">
+      <a id="card-store-manager" class="role-card" href="{% if is_admin_session %}/supervisor/dashboard{% else %}/demo/manager/select{% endif %}">
         <div class="role-thumb">
           <img src="{{ url_for('static', filename='images/workspaces/store_manager.webp') }}" alt="Warehouse store manager inspecting uniform inventory shelves with a tablet" loading="lazy">
         </div>
@@ -168,9 +168,9 @@
               </span>
               <h2>Store Manager</h2>
             </div>
-            <p>Review requests, reserve stock, operate the QR distribution station, receive goods, and inspect returns.</p>
+            <p>Approve requests, manage stock, suppliers and purchase orders, set allocation policies, and run the QR distribution station.</p>
           </div>
-          <span class="role-cta">{% if is_admin_session %}Open Store Manager Workspace{% else %}Sign In to Store Manager Workspace{% endif %} &rarr;</span>
+          <span class="role-cta">{% if is_admin_session %}Open Store Manager Workspace{% else %}Enter Manager ID{% endif %} &rarr;</span>
         </div>
       </a>
 

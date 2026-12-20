@@ -122,8 +122,9 @@ def _admin_change_employee():
 @auth_bp.route("/workspace/change-employee")
 def change_employee():
     if session.get("local_employee_access"):
+        was_manager = session.get("role") == "Store Supervisor"
         session.clear()  # local Employee ID session: forget the previous employee entirely
-        return redirect(url_for("demo.staff_select"))
+        return redirect(url_for("demo.manager_select" if was_manager else "demo.staff_select"))
     return _admin_change_employee()
 
 

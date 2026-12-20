@@ -123,6 +123,31 @@ def supervisor_action():
     return redirect(url_for("demo.supervisor_dashboard"))
 
 
+@demo_bp.route("/manager/select", methods=["GET", "POST"])
+def manager_select():
+    """Store Manager entry by Employee ID (no password). Same rule as Staff ID entry: only where
+    local Employee ID access is enabled; elsewhere it falls back to Administrator sign-in."""
+    guard = _guard_demo_mode()
+    if guard:
+        return guard
+    if request.method == "GET" and session.get("user_id") and session.get("role") in ("Administrator", "Store Supervisor"):
+        return redirect(url_for("supervisor.dashboard"))
+    if not local_employee_access_allowed():
+        return redirect(url_for("auth.login", role="admin", next="supervisor"))
+    if request.method == "POST":
+        manager = validate_active_employee_by_code(request.form.get("employee_code"), roles=("Store Supervisor",))
+        if not manager:
+            flash("Invalid or inactive Store Manager ID. Please check the ID and try again.", "error")
+            return render_template("manager_select.html"), 400
+        session.clear()  # drop any previous identity
+        session["user_id"] = manager["user_id"]
+        session["user_name"] = manager["full_name"]
+        session["role"] = "Store Supervisor"
+        session["local_employee_access"] = True
+        return redirect(url_for("supervisor.dashboard"))
+    return render_template("manager_select.html")
+
+
 @demo_bp.route("/staff/select", methods=["GET", "POST"])
 def staff_select():
     guard = _guard_demo_mode()

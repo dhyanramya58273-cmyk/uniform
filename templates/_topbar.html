@@ -31,7 +31,7 @@
       </div>
     {% elif local_employee_session %}
       <div class="employee-context-pill">
-        <a id="change-employee-btn" href="/workspace/change-employee" class="btn-secondary" style="padding:3px 9px;font-size:12px;">Change Employee</a>
+        <a id="change-employee-btn" href="/workspace/change-employee" class="btn-secondary" style="padding:3px 9px;font-size:12px;">{% if session.get('role') == 'Store Supervisor' %}Change Manager{% else %}Change Employee{% endif %}</a>
       </div>
     {% endif %}
   </div>

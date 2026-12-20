@@ -311,9 +311,9 @@ def users():
 
 
 @admin_bp.route("/policies", methods=["GET", "POST"])
-@admin_required
 def policies():
-    return policies_view("admin.policies", "admin_base.html", url_for("admin.api_policy_preview"))
+    # Operational page: lives in the Store Manager workspace now.
+    return redirect(url_for("supervisor.policies", **request.args), code=307)
 
 
 def _render_policies(base_template, preview_url, status=200):
@@ -367,17 +367,15 @@ def policies_view(endpoint, base_template, preview_url):
 
 
 @admin_bp.route("/api/policies/preview")
-@admin_required
 def api_policy_preview():
-    dept_id = request.args.get("department_id", "")
-    desig_id = request.args.get("designation_id", "")
-    return jsonify(preview_affected_employees(dept_id, desig_id))
+    # Operational page: lives in the Store Manager workspace now.
+    return redirect(url_for("supervisor.api_policy_preview", **request.args), code=307)
 
 
 @admin_bp.route("/exceptions", methods=["GET", "POST"])
-@admin_required
 def exceptions():
-    return exceptions_view("admin.exceptions", "admin_base.html")
+    # Operational page: lives in the Store Manager workspace now.
+    return redirect(url_for("supervisor.exceptions", **request.args), code=307)
 
 
 def exceptions_view(endpoint, base_template):
@@ -503,8 +501,13 @@ def reports():
 
 
 @admin_bp.route("/suppliers", methods=["GET", "POST"])
-@admin_required
 def suppliers():
+    # Operational page: lives in the Store Manager workspace now.
+    return redirect(url_for("supervisor.suppliers", **request.args), code=307)
+
+
+def suppliers_view(endpoint, base_template):
+    """Supplier master and supplier-product mapping (Store Manager workspace)."""
     if request.method == "POST":
         action = request.form.get("action", "create_supplier")
         if action == "create_supplier":
@@ -532,20 +535,20 @@ def suppliers():
                 "SELECT v.id, v.sku, p.product_name, so.size_label FROM uniform_variants v "
                 "JOIN uniform_products p ON p.id=v.product_id JOIN size_options so ON so.id=v.size_option_id WHERE v.active=TRUE ORDER BY v.sku"
             )
-            return render_template("admin_suppliers.html", suppliers=list_suppliers(), supplier_products=list_supplier_products(), variants=variants), 400
-        return redirect(url_for("admin.suppliers"))
+            return render_template("admin_suppliers.html", suppliers=list_suppliers(), supplier_products=list_supplier_products(), variants=variants, base_template=base_template), 400
+        return redirect(url_for(endpoint))
 
     variants = fetch_records(
         "SELECT v.id, v.sku, p.product_name, so.size_label FROM uniform_variants v "
         "JOIN uniform_products p ON p.id=v.product_id JOIN size_options so ON so.id=v.size_option_id WHERE v.active=TRUE ORDER BY v.sku"
     )
-    return render_template("admin_suppliers.html", suppliers=list_suppliers(), supplier_products=list_supplier_products(), variants=variants)
+    return render_template("admin_suppliers.html", suppliers=list_suppliers(), supplier_products=list_supplier_products(), variants=variants, base_template=base_template)
 
 
 @admin_bp.route("/procurement", methods=["GET", "POST"])
-@admin_required
 def procurement():
-    return procurement_approvals_view("admin.procurement", "admin_base.html", "Administrator")
+    # Operational page: lives in the Store Manager workspace now.
+    return redirect(url_for("supervisor.po_approvals", **request.args), code=307)
 
 
 def procurement_approvals_view(endpoint, base_template, actor_role):

@@ -165,8 +165,8 @@ def test_01_to_10_audit_logging_and_actor_context(app, client):
         "role": "Staff Member",
     }, follow_redirects=False)
 
-    pol_tok = _csrf(client, "/admin/policies")
-    client.post("/admin/policies", data={
+    pol_tok = _csrf(client, "/supervisor/policies")
+    client.post("/supervisor/policies", data={
         "csrf_token": pol_tok,
         "action": "create_policy",
         "policy_name": "Audit Policy",

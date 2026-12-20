@@ -134,12 +134,11 @@ def test_phase8_branding_assets_and_all_routes(app):
 
     routes = [
         "/admin/dashboard", "/admin/employees", "/admin/departments", "/admin/designations",
-        "/admin/policies", "/admin/exceptions", "/admin/suppliers", "/admin/procurement",
         "/admin/reports", "/admin/audit-logs", "/admin/users",
         "/supervisor/dashboard", "/supervisor/uniforms", "/supervisor/sizes", "/supervisor/requests",
         "/supervisor/reservations", "/supervisor/qr-distribution", "/supervisor/uniform-processing",
         "/supervisor/procurement", "/supervisor/returns-exchanges", "/supervisor/history",
-        "/supervisor/approvals", "/supervisor/exceptions", "/supervisor/policies",
+        "/supervisor/approvals", "/supervisor/exceptions", "/supervisor/policies", "/supervisor/suppliers",
         "/staff/dashboard", "/staff/browse-uniforms", "/staff/my-requests", "/staff/collection-passes",
         "/staff/returns-exchanges", "/staff/exceptions", "/staff/history", "/staff/notifications", "/staff/profile",
     ]

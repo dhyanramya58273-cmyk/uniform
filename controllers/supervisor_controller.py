@@ -827,3 +827,9 @@ def policies():
 def api_policy_preview():
     from models.eligibility_model import preview_affected_employees
     return jsonify(preview_affected_employees(request.args.get("department_id", ""), request.args.get("designation_id", "")))
+
+@supervisor_bp.route("/suppliers", methods=["GET", "POST"])
+@supervisor_required
+def suppliers():
+    from controllers.admin_controller import suppliers_view
+    return suppliers_view("supervisor.suppliers", "supervisor_base.html")

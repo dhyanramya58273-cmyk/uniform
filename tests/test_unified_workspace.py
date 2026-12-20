@@ -233,7 +233,7 @@ def test_02_workspace_switching_validation_and_end_to_end_demo(app):
         var_id = conn.execute(text("SELECT id FROM uniform_variants WHERE sku = 'DEMO-SHIRT-M'")).scalar()
 
     r_pol = client.post(
-        "/admin/policies",
+        "/supervisor/policies",
         data={
             "csrf_token": dash_csrf,
             "action": "create_policy",
@@ -254,7 +254,7 @@ def test_02_workspace_switching_validation_and_end_to_end_demo(app):
         assert pol_id is not None, r_pol.get_data(as_text=True)
 
     r_elig = client.post(
-        "/admin/policies",
+        "/supervisor/policies",
         data={
             "csrf_token": dash_csrf,
             "action": "assign_rule",
@@ -386,7 +386,7 @@ def test_03_workspace_selection_landing_and_demo_sandbox(app):
     assert b"Administrator" in r_land.data
     assert b"Store Manager" in r_land.data
     assert b"Staff Member" in r_land.data
-    assert b"/login?role=admin&next=supervisor" in r_land.data  # Store Manager card -> real workspace via sign-in
+    assert b"/demo/manager/select" in r_land.data  # Store Manager card -> Manager ID entry
     assert b"/demo/supervisor" in r_land.data  # sample sandbox still linked
     assert b"/demo/staff/select" in r_land.data
     assert b'name="password"' not in r_land.data
@@ -597,5 +597,45 @@ def test_05_local_only_staff_employee_id_entry(app):
         client.post("/demo/staff/select", data={"csrf_token": tok, "employee_code": "045"})
         app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = False
         assert "/login" in client.get("/staff/dashboard").headers["Location"]
+    finally:
+        app.config["DEMO_MODE"], app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = old_demo, old_local
+
+
+def test_06_store_manager_employee_id_entry(app):
+    """Store Manager opens the real workspace by Employee ID (no password) under the same local-only rule."""
+    old_demo, old_local = app.config.get("DEMO_MODE"), app.config.get("LOCAL_EMPLOYEE_ID_ACCESS")
+    app.config["DEMO_MODE"] = True
+    try:
+        # Flag off: falls back to Administrator sign-in for the Store Manager workspace
+        app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = False
+        c0 = app.test_client()
+        r0 = c0.get("/demo/manager/select")
+        assert r0.status_code == 302 and "next=supervisor" in r0.headers["Location"]
+
+        app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = True
+        client = app.test_client()
+        page = client.get("/demo/manager/select")
+        assert page.status_code == 200 and b"Store Manager Workspace" in page.data
+        assert b'name="password"' not in page.data
+
+        # Staff, inactive and unknown IDs are rejected
+        for bad in ("045", "099", "NOPE-1"):
+            tok = _csrf(client, "/demo/manager/select")
+            assert client.post("/demo/manager/select", data={"csrf_token": tok, "employee_code": bad}).status_code == 400
+
+        tok = _csrf(client, "/demo/manager/select")
+        r = client.post("/demo/manager/select", data={"csrf_token": tok, "employee_code": "071"})
+        assert r.status_code == 302 and "/supervisor/dashboard" in r.headers["Location"]
+        for path in ("/supervisor/dashboard", "/supervisor/policies", "/supervisor/exceptions"):
+            assert client.get(path).status_code == 200, path
+        # No Administrator access from a Store Manager session
+        assert "/supervisor/dashboard" in client.get("/admin/dashboard").headers["Location"]
+        assert "/supervisor/dashboard" in client.get("/admin/employees").headers["Location"]
+
+        # Change Manager clears the session and returns to manager ID entry
+        r_ch = client.get("/workspace/change-employee")
+        assert "/demo/manager/select" in r_ch.headers["Location"]
+        with client.session_transaction() as sess:
+            assert "user_id" not in sess
     finally:
         app.config["DEMO_MODE"], app.config["LOCAL_EMPLOYEE_ID_ACCESS"] = old_demo, old_local

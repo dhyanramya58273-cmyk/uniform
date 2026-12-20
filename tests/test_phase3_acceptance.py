@@ -125,7 +125,7 @@ def test_01_02_03_04_05_policies_and_eligibility_rules(app, client):
     # Scenario 2: Unauthorized policy creation rejected
     _login(client, "prod@p3.local", "StaffPass1!")
     token = _csrf(client, "/staff/profile")
-    r_unauth = client.post("/admin/policies", data={
+    r_unauth = client.post("/supervisor/policies", data={
         "csrf_token": token,
         "action": "create_policy",
         "policy_name": "Unauthorized Policy",
@@ -134,14 +134,14 @@ def test_01_02_03_04_05_policies_and_eligibility_rules(app, client):
 
     # Scenario 1: Admin creates policy
     _login(client, "admin@p3.local", "AdminPass123!")
-    ptoken = _csrf(client, "/admin/policies")
+    ptoken = _csrf(client, "/supervisor/policies")
     with app.app_context():
         shirt_cat = fetch_records("SELECT id FROM categories WHERE name = 'Shirt'")[0][0]
         jacket_cat = fetch_records("SELECT id FROM categories WHERE name = 'Jacket'")[0][0]
         prod_dept = fetch_records("SELECT id FROM departments WHERE department_code = 'PROD'")[0][0]
         op_desig = fetch_records("SELECT id FROM designations WHERE designation_name = 'Machine Operator' LIMIT 1")[0][0]
 
-    r_pol = client.post("/admin/policies", data={
+    r_pol = client.post("/supervisor/policies", data={
         "csrf_token": ptoken,
         "action": "create_policy",
         "policy_name": "Production Shirt Allocation",
@@ -154,7 +154,7 @@ def test_01_02_03_04_05_policies_and_eligibility_rules(app, client):
     assert r_pol.status_code == 302
 
     # Scenario 5: Invalid policy configuration rejected (qty=0 and end < start)
-    r_bad_qty = client.post("/admin/policies", data={
+    r_bad_qty = client.post("/supervisor/policies", data={
         "csrf_token": ptoken,
         "action": "create_policy",
         "policy_name": "Bad Qty",
@@ -165,7 +165,7 @@ def test_01_02_03_04_05_policies_and_eligibility_rules(app, client):
     })
     assert r_bad_qty.status_code == 400
 
-    r_bad_date = client.post("/admin/policies", data={
+    r_bad_date = client.post("/supervisor/policies", data={
         "csrf_token": ptoken,
         "action": "create_policy",
         "policy_name": "Bad Dates",
@@ -182,7 +182,7 @@ def test_01_02_03_04_05_policies_and_eligibility_rules(app, client):
         pol_id = fetch_records("SELECT id FROM uniform_policies WHERE policy_name = 'Production Shirt Allocation'")[0][0]
         jpol_id = fetch_records("SELECT id FROM uniform_policies WHERE category_id = :c LIMIT 1", {"c": jacket_cat})[0][0]
 
-    r_dept = client.post("/admin/policies", data={
+    r_dept = client.post("/supervisor/policies", data={
         "csrf_token": ptoken,
         "action": "assign_rule",
         "department_id": str(prod_dept),
@@ -191,7 +191,7 @@ def test_01_02_03_04_05_policies_and_eligibility_rules(app, client):
     }, follow_redirects=False)
     assert r_dept.status_code == 302
 
-    r_desig = client.post("/admin/policies", data={
+    r_desig = client.post("/supervisor/policies", data={
         "csrf_token": ptoken,
         "action": "assign_rule",
         "department_id": str(prod_dept),
@@ -469,13 +469,13 @@ def test_31_32_33_34_exceptions_and_isolation(app, client):
     r_cross = client.get(f"/staff/requests/{prod_req_id}/timeline", follow_redirects=False)
     assert r_cross.status_code == 403
 
-    # Scenario 33: Administrator URLs stay Administrator-only (Store Manager is redirected)
+    # Scenario 33: Old Administrator URL only forwards to the Store Manager page (no action taken there)
     _login(client, "sup@p3.local", "SupervisorPass1!")
     sup_tok = _csrf(client, "/supervisor/uniforms/add")
     r_sup_exc = client.post("/admin/exceptions", data={
         "csrf_token": sup_tok, "exception_id": str(exc_id), "decision": "Approved"
     }, follow_redirects=False)
-    assert r_sup_exc.status_code == 302 and "/supervisor/dashboard" in r_sup_exc.headers["Location"]
+    assert r_sup_exc.status_code == 307 and "/supervisor/exceptions" in r_sup_exc.headers["Location"]  # forwarded, not processed
 
     # Scenario 32: Store Manager approves exception from their own workspace -> grants +1 allocation
     assert client.get("/supervisor/exceptions").status_code == 200
