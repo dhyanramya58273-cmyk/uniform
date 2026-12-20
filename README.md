@@ -21,6 +21,18 @@ procurement, returns and exchanges — with database-enforced integrity and full
 - **Returns & exchanges** — quarantine, restock or write-off, size exchanges.
 - **Notifications & audit** — per-user notifications and trigger-based audit logging.
 
+## Roles
+
+| Role | Signs in with | Responsibilities |
+|---|---|---|
+| **Administrator** | Email + password | Add and manage employees, departments, designations and users; monitor the dashboard, reports, stock health and audit logs |
+| **Store Manager** | Employee ID | Approve uniform requests, reservations and QR distribution; inventory and stock changes; suppliers, purchase orders and PO approval; exception approvals; allocation and return/exchange policies |
+| **Staff Member** | Employee ID | Browse eligible uniforms, submit and track requests, collection passes, returns/exchanges, size profile |
+
+There is no public self-registration: administrators create every account. Employee ID entry
+(`/enter/manager`, `/enter/staff`) is controlled by `LOCAL_EMPLOYEE_ID_ACCESS` (see below); where it
+is not enabled, those cards go to Administrator sign-in instead.
+
 ## Technology stack
 
 | Layer | Technology |
@@ -79,6 +91,16 @@ procurement, returns and exchanges — with database-enforced integrity and full
 | `LOCAL_EMPLOYEE_ID_ACCESS` | `false` | **Local only**: Store Managers and Staff Members enter a real Employee ID without a password. Works only with `DEMO_MODE`, on a loopback request, and never on Render; elsewhere those cards go to Administrator sign-in. |
 | `DB_POOL_PRE_PING` | `false` | Re-enable per-checkout connection pings |
 | `DB_POOL_RECYCLE` | `280` | Seconds before pooled connections are recycled |
+
+## Recent changes
+
+- **Role split** — operational work (stock, approvals, suppliers, purchase-order approval, exception
+  approvals, allocation and return policies) moved to the Store Manager workspace; the Administrator
+  workspace focuses on people and monitoring. Old `/admin/...` links for moved pages forward there.
+- **Employee ID entry** — Store Managers and Staff open their real workspace by Employee ID, no password.
+- **Demo sandbox removed** — no sample data or `/demo/...` pages; public self-registration removed.
+- **UI polish** — consistent buttons, mobile-friendly scrolling tables, keyboard focus outlines,
+  plain-language text, static files versioned so browsers pick up updates.
 
 ## Tests
 
