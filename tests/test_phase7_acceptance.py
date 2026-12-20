@@ -197,8 +197,8 @@ def test_01_to_18_suppliers_po_receiving_and_reorder(app):
         ok_bad_tr, _ = transition_purchase_order(po_id, "Received", adm_id, "Administrator")
         assert not ok_bad_tr
         assert transition_purchase_order(po_id, "Pending Approval", sup_id, "Store Supervisor")[0]
-        assert not transition_purchase_order(po_id, "Approved", sup_id, "Store Supervisor")[0]
-        assert transition_purchase_order(po_id, "Approved", adm_id, "Administrator")[0]
+        assert not transition_purchase_order(po_id, "Approved", sup_id, "Staff Member")[0]
+        assert transition_purchase_order(po_id, "Approved", sup_id, "Store Supervisor")[0]  # Store Manager may approve
         assert transition_purchase_order(po_id, "Ordered", sup_id, "Store Supervisor")[0]
 
         # 18: Incoming-aware reorder recommendation reflects incoming PO (vm: 5 + 10 = 15 > ROP 10 -> no reorder!)

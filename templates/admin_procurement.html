@@ -1,5 +1,5 @@
-{% extends "admin_base.html" %}
-{% set active_page = 'procurement' %}
+{% extends base_template|default("admin_base.html") %}
+{% set active_page = 'po_approvals' if base_template == 'supervisor_base.html' else 'procurement' %}
 {% block title %}Procurement &amp; Policies — UniTrack 2.0{% endblock %}
 {% block content %}
 <header class="page-header"><h1>Purchase Order Approvals &amp; Return Policies</h1></header>

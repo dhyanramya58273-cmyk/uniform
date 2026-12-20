@@ -469,7 +469,7 @@ def test_31_32_33_34_exceptions_and_isolation(app, client):
     r_cross = client.get(f"/staff/requests/{prod_req_id}/timeline", follow_redirects=False)
     assert r_cross.status_code == 403
 
-    # Scenario 33: Unauthorized (Supervisor) cannot approve exception / override allowance
+    # Scenario 33: Administrator URLs stay Administrator-only (Store Manager is redirected)
     _login(client, "sup@p3.local", "SupervisorPass1!")
     sup_tok = _csrf(client, "/supervisor/uniforms/add")
     r_sup_exc = client.post("/admin/exceptions", data={
@@ -477,10 +477,10 @@ def test_31_32_33_34_exceptions_and_isolation(app, client):
     }, follow_redirects=False)
     assert r_sup_exc.status_code == 302 and "/supervisor/dashboard" in r_sup_exc.headers["Location"]
 
-    # Scenario 32: Administrator approves exception -> grants +1 allocation
-    _login(client, "admin@p3.local", "AdminPass123!")
-    adm_tok = _csrf(client, "/admin/exceptions")
-    r_adm_exc = client.post("/admin/exceptions", data={
+    # Scenario 32: Store Manager approves exception from their own workspace -> grants +1 allocation
+    assert client.get("/supervisor/exceptions").status_code == 200
+    adm_tok = _csrf(client, "/supervisor/exceptions")
+    r_adm_exc = client.post("/supervisor/exceptions", data={
         "csrf_token": adm_tok,
         "exception_id": str(exc_id),
         "decision": "Approved",

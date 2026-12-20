@@ -239,8 +239,8 @@ def create_purchase_order(supplier_id, items_payload, created_by, expected_deliv
 
 
 def transition_purchase_order(po_id, target_status, actor_user_id, actor_role):
-    if target_status == "Approved" and actor_role != "Administrator":
-        return False, "Only an Administrator can approve purchase orders."
+    if target_status == "Approved" and actor_role not in ("Administrator", "Store Supervisor"):
+        return False, "Only an Administrator or Store Manager can approve purchase orders."
 
     try:
         po = db.session.execute(

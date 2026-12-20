@@ -313,6 +313,24 @@ def users():
 @admin_bp.route("/policies", methods=["GET", "POST"])
 @admin_required
 def policies():
+    return policies_view("admin.policies", "admin_base.html", url_for("admin.api_policy_preview"))
+
+
+def _render_policies(base_template, preview_url, status=200):
+    return render_template(
+        "admin_policies.html",
+        policies=get_policies(),
+        rules=get_eligibility_rules(),
+        categories=get_categories(active_only=True),
+        departments=get_departments(status_filter="active"),
+        designations=get_designations(active_only=True),
+        base_template=base_template,
+        preview_url=preview_url,
+    ), status
+
+
+def policies_view(endpoint, base_template, preview_url):
+    """Shared by the Administrator and Store Manager workspaces."""
     if request.method == "POST":
         action = request.form.get("action", "create_policy")
         if action == "create_policy":
@@ -328,14 +346,7 @@ def policies():
             )
             flash(msg, "success" if ok else "error")
             if not ok:
-                return render_template(
-                    "admin_policies.html",
-                    policies=get_policies(),
-                    rules=get_eligibility_rules(),
-                    categories=get_categories(active_only=True),
-                    departments=get_departments(status_filter="active"),
-                    designations=get_designations(active_only=True),
-                ), 400
+                return _render_policies(base_template, preview_url, 400)
         elif action == "toggle_policy":
             ok, msg = toggle_policy_status(request.form.get("policy_id"))
             flash(msg, "success" if ok else "error")
@@ -349,24 +360,10 @@ def policies():
             )
             flash(msg, "success" if ok else "error")
             if not ok:
-                return render_template(
-                    "admin_policies.html",
-                    policies=get_policies(),
-                    rules=get_eligibility_rules(),
-                    categories=get_categories(active_only=True),
-                    departments=get_departments(status_filter="active"),
-                    designations=get_designations(active_only=True),
-                ), 400
-        return redirect(url_for("admin.policies"))
+                return _render_policies(base_template, preview_url, 400)
+        return redirect(url_for(endpoint))
 
-    return render_template(
-        "admin_policies.html",
-        policies=get_policies(),
-        rules=get_eligibility_rules(),
-        categories=get_categories(active_only=True),
-        departments=get_departments(status_filter="active"),
-        designations=get_designations(active_only=True),
-    )
+    return _render_policies(base_template, preview_url)
 
 
 @admin_bp.route("/api/policies/preview")
@@ -380,6 +377,11 @@ def api_policy_preview():
 @admin_bp.route("/exceptions", methods=["GET", "POST"])
 @admin_required
 def exceptions():
+    return exceptions_view("admin.exceptions", "admin_base.html")
+
+
+def exceptions_view(endpoint, base_template):
+    """Shared by the Administrator and Store Manager workspaces."""
     if request.method == "POST":
         exc_id = request.form.get("exception_id", "")
         decision = request.form.get("decision", "")
@@ -392,10 +394,10 @@ def exceptions():
         )
         flash(msg, "success" if ok else "error")
         if not ok:
-            return render_template("admin_exceptions.html", exceptions=get_exception_requests()), 400
-        return redirect(url_for("admin.exceptions"))
+            return render_template("admin_exceptions.html", exceptions=get_exception_requests(), base_template=base_template), 400
+        return redirect(url_for(endpoint))
 
-    return render_template("admin_exceptions.html", exceptions=get_exception_requests())
+    return render_template("admin_exceptions.html", exceptions=get_exception_requests(), base_template=base_template)
 
 
 @admin_bp.route("/audit-logs")
@@ -543,6 +545,11 @@ def suppliers():
 @admin_bp.route("/procurement", methods=["GET", "POST"])
 @admin_required
 def procurement():
+    return procurement_approvals_view("admin.procurement", "admin_base.html", "Administrator")
+
+
+def procurement_approvals_view(endpoint, base_template, actor_role):
+    """Purchase order approvals and return/exchange policy; shared with the Store Manager workspace."""
     if request.method == "POST":
         action = request.form.get("action", "")
         if action in ("Approved", "Cancelled"):
@@ -550,7 +557,7 @@ def procurement():
                 po_id=request.form.get("po_id", ""),
                 target_status=action,
                 actor_user_id=session.get("user_id"),
-                actor_role="Administrator",
+                actor_role=actor_role,
             )
         elif action == "update_policy":
             ok, msg = update_return_exchange_policy(
@@ -561,10 +568,11 @@ def procurement():
         else:
             ok, msg = False, "Unsupported action."
         flash(msg, "success" if ok else "error")
-        return redirect(url_for("admin.procurement")), (302 if ok else 400)
+        return redirect(url_for(endpoint)), (302 if ok else 400)
 
     return render_template(
         "admin_procurement.html",
         purchase_orders=list_purchase_orders(),
         policy=get_return_exchange_policy(),
+        base_template=base_template,
     )

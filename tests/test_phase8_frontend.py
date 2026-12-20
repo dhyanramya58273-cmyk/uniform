@@ -139,6 +139,7 @@ def test_phase8_branding_assets_and_all_routes(app):
         "/supervisor/dashboard", "/supervisor/uniforms", "/supervisor/sizes", "/supervisor/requests",
         "/supervisor/reservations", "/supervisor/qr-distribution", "/supervisor/uniform-processing",
         "/supervisor/procurement", "/supervisor/returns-exchanges", "/supervisor/history",
+        "/supervisor/approvals", "/supervisor/exceptions", "/supervisor/policies",
         "/staff/dashboard", "/staff/browse-uniforms", "/staff/my-requests", "/staff/collection-passes",
         "/staff/returns-exchanges", "/staff/exceptions", "/staff/history", "/staff/notifications", "/staff/profile",
     ]

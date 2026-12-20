@@ -1,4 +1,4 @@
-{% extends "admin_base.html" %}
+{% extends base_template|default("admin_base.html") %}
 {% set active_page = "exceptions" %}
 {% block content %}
 <div class="page-header-row">

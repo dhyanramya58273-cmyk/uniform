@@ -797,3 +797,33 @@ def returns_exchanges():
         exchanges=list_exchanges(),
         conditions=RETURN_CONDITIONS,
     )
+
+
+# --- Approvals & policies (shared with the Administrator workspace) ---
+
+@supervisor_bp.route("/approvals", methods=["GET", "POST"])
+@supervisor_required
+def po_approvals():
+    from controllers.admin_controller import procurement_approvals_view
+    return procurement_approvals_view("supervisor.po_approvals", "supervisor_base.html", "Store Supervisor")
+
+
+@supervisor_bp.route("/exceptions", methods=["GET", "POST"])
+@supervisor_required
+def exceptions():
+    from controllers.admin_controller import exceptions_view
+    return exceptions_view("supervisor.exceptions", "supervisor_base.html")
+
+
+@supervisor_bp.route("/policies", methods=["GET", "POST"])
+@supervisor_required
+def policies():
+    from controllers.admin_controller import policies_view
+    return policies_view("supervisor.policies", "supervisor_base.html", url_for("supervisor.api_policy_preview"))
+
+
+@supervisor_bp.route("/api/policies/preview")
+@supervisor_required
+def api_policy_preview():
+    from models.eligibility_model import preview_affected_employees
+    return jsonify(preview_affected_employees(request.args.get("department_id", ""), request.args.get("designation_id", "")))

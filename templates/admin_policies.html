@@ -1,4 +1,4 @@
-{% extends "admin_base.html" %}
+{% extends base_template|default("admin_base.html") %}
 {% set active_page = "policies" %}
 {% block content %}
 <div class="page-header-row">
@@ -124,7 +124,7 @@ const rds = document.getElementById('rule_desig');
 const prev = document.getElementById('affected-preview');
 async function loadPreview() {
   if (!rd.value) { prev.textContent = ''; return; }
-  const res = await fetch(`/admin/api/policies/preview?department_id=${rd.value}&designation_id=${rds.value}`);
+  const res = await fetch(`{{ preview_url|default('/admin/api/policies/preview') }}?department_id=${rd.value}&designation_id=${rds.value}`);
   if (!res.ok) return;
   const data = await res.json();
   prev.textContent = `Affected active employees: ${data.count}`;
