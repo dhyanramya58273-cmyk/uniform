@@ -59,7 +59,7 @@
                 <input name="quantity" type="number" min="1" max="{{ q.remaining_quantity }}" value="{{ q.remaining_quantity }}" style="width:70px;">
                 <input name="notes" type="text" placeholder="Notes">
                 <button name="action" value="RELEASE" type="submit">Release to Stock</button>
-                <button name="action" value="DISPOSE" type="submit">Dispose</button>
+                <button name="action" value="DISPOSE" type="submit" class="btn-danger">Dispose</button>
               </form>
             {% else %}—{% endif %}
           </td>

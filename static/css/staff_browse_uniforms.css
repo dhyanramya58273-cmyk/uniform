@@ -26,3 +26,5 @@
 .btn-request:hover:not(:disabled) { background: #0f766e; }
 .btn-request:disabled { background: #94a3b8; cursor: not-allowed; }
 .empty-state { grid-column: 1 / -1; background: #ffffff; padding: 28px; text-align: center; border-radius: 8px; border: 1px solid #dbe4f0; color: #475569; }
+.browse-filters label { flex: none; }
+.browse-filters input[type="checkbox"] { flex: none; min-width: 0; width: auto; padding: 0; }

@@ -468,7 +468,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
 .data-table tbody tr:hover { background: #F8FAFC; }
 
 /* Buttons & Forms */
-.btn, .btn-primary, .btn-secondary, .btn-teal, .btn-danger, button[type="submit"] {
+.btn, .btn-primary, .btn-secondary, .btn-teal, .btn-danger, :where(button[type="submit"]) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -507,7 +507,7 @@ a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible
   color: #FFFFFF;
 }
 
-input[type="text"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], select, textarea {
+input:not([type]), input[type="text"], input[type="search"], input[type="email"], input[type="password"], input[type="number"], input[type="date"], select, textarea {
   padding: 8px 11px;
   border: 1px solid #CBD5E1;
   border-radius: var(--radius-sm);
@@ -549,8 +549,40 @@ input[type="text"], input[type="email"], input[type="password"], input[type="num
 .message.success, .alert-success { background: var(--success-soft); color: #166534; border: 1px solid #86EFAC; }
 .message.error, .alert-error { background: var(--error-soft); color: #991B1B; border: 1px solid #FCA5A5; }
 
+/* Unstyled submit buttons default to the primary action style (class-less buttons only). */
+button[type="submit"]:not([class]) {
+  background: var(--teal);
+  color: #FFFFFF;
+}
+button[type="submit"]:not([class]):hover { background: var(--teal-hover); }
+.btn-danger:hover { filter: brightness(0.92); }
+button:disabled, .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+
+/* Keyboard focus visibility (accessibility) */
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, summary:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 2px;
+}
+input:focus, select:focus, textarea:focus { border-color: var(--teal); outline-color: var(--teal); }
+
+/* Consistent page titles inside the app shell */
+.erp-content h1 { font-size: 22px; font-weight: 700; color: var(--navy); margin: 0 0 4px; }
+.erp-content h1 + p { color: var(--text-secondary); font-size: 13.5px; margin: 0 0 18px; }
+
+/* Tables auto-wrapped by erp_ui.js scroll horizontally on narrow screens. */
+.table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
 /* Responsive */
 .mobile-only { display: none; }
+
+@media (max-width: 768px) {
+  /* Wide tables scroll inside their own box instead of widening the page. */
+  .erp-content th, .erp-content td { white-space: nowrap; }
+  .erp-content h1 { font-size: 20px; }
+  .topbar-user { display: none; }
+  .erp-topbar { gap: 8px; }
+  .erp-topbar .btn-primary, .erp-topbar .btn-secondary { padding: 6px 10px; }
+}
 
 @media (max-width: 960px) {
   .erp-sidebar {

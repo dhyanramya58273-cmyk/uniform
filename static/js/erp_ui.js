@@ -22,6 +22,15 @@
     });
   }
 
+  // Let wide tables scroll inside their container instead of widening the page.
+  document.querySelectorAll('.erp-content table').forEach((table) => {
+    if (table.closest('.table-wrap, .table-responsive, .table-scroll')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'table-scroll';
+    table.parentNode.insertBefore(wrap, table);
+    wrap.appendChild(table);
+  });
+
   // Prevent accidental double submissions while preserving form submission
   document.addEventListener('submit', (e) => {
     const form = e.target;

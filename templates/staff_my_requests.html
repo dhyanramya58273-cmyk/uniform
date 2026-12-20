@@ -3,14 +3,24 @@
 {% block extra_css %}<link rel="stylesheet" href="{{ url_for('static', filename='css/staff_my_requests.css') }}">{% endblock %}
 {% block content %}
 <div id="staff-my-requests-page" class="staff-my-requests-page">
-  <h1 id="my-requests-title">My Requests</h1>
-  <p id="my-requests-subtitle">Track request statuses, view timelines, or cancel pending requests.</p>
+  <div class="erp-breadcrumbs">
+    <span>Workwear Portal</span> &rsaquo; <strong>My Requests</strong>
+  </div>
+  <div class="page-header-row">
+    <div>
+      <h1 id="my-requests-title">My Requests</h1>
+      <p id="my-requests-subtitle">Track request statuses, view timelines, or cancel pending requests.</p>
+    </div>
+    <a href="/staff/browse-uniforms" class="btn-primary">Browse Catalog</a>
+  </div>
 
   {% for category, message in get_flashed_messages(with_categories=true) %}
     <div class="message {{ category }}">{{ message }}</div>
   {% endfor %}
 
-  <table id="staff-my-requests-table" class="my-requests-table">
+  <div class="card" style="padding:0;overflow:hidden;">
+  <div class="table-wrap" style="border:0;border-radius:0;">
+  <table id="staff-my-requests-table" class="my-requests-table data-table">
     <thead>
       <tr>
         <th>Request ID</th>
@@ -42,15 +52,17 @@
             {% if item.can_cancel %}
               <form method="post" action="/staff/requests/{{ item.id }}/cancel" style="display:inline;margin-left:6px;" onsubmit="return confirm('Cancel this pending request?');">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                <button type="submit">Cancel</button>
+                <button type="submit" class="btn-secondary" style="padding:4px 10px;color:#991B1B;border-color:#FCA5A5;">Cancel</button>
               </form>
             {% endif %}
           </td>
         </tr>
       {% else %}
-        <tr id="my-requests-empty-row"><td colspan="6">No uniform requests found.</td></tr>
+        <tr id="my-requests-empty-row"><td colspan="6" style="text-align:center;color:#64748B;padding:28px;">No uniform requests found. <a href="/staff/browse-uniforms">Browse the catalog</a> to submit one.</td></tr>
       {% endfor %}
     </tbody>
   </table>
+  </div>
+  </div>
 </div>
 {% endblock %}

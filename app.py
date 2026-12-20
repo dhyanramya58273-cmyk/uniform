@@ -118,6 +118,15 @@ def create_app():
     if not event.contains(Session, "after_begin", _set_pg_actor_context):
         event.listen(Session, "after_begin", _set_pg_actor_context)
 
+    @app.url_defaults
+    def _static_cache_bust(endpoint, values):
+        # Version static URLs by file mtime so cached CSS/JS refresh immediately after a change.
+        if endpoint == "static" and "filename" in values and "v" not in values:
+            try:
+                values["v"] = int(os.stat(os.path.join(app.static_folder, values["filename"])).st_mtime)
+            except OSError:
+                pass
+
     @app.context_processor
     def inject_csrf_token():
         from models.audit_model import get_unread_notification_count

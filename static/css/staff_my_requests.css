@@ -1,5 +1,3 @@
-.staff-my-requests-page { color:#243b53; }
-.my-requests-table { width:100%; border-collapse:collapse; background:white; }
-.my-requests-table th,.my-requests-table td { padding:12px; border-bottom:1px solid #edf2f7; }
-.status-badge { display:inline-block; padding:5px 10px; border-radius:20px; }
-.status-pending { background:#fff1cc; color:#9a6700; }
+﻿/* Table, badge and header styling come from erp_system.css (.data-table, .status-badge, .page-header-row). */
+.my-requests-table a { color: var(--teal); font-weight: 600; text-decoration: none; }
+.my-requests-table a:hover { text-decoration: underline; }
