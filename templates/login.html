@@ -39,7 +39,7 @@
       <div><strong>UniTrack 2.0</strong><span>Enterprise Uniform ERP</span></div>
     </div>
     <h1>{% if demo_mode %}Administrator Sign In{% else %}Sign In{% endif %}</h1>
-    <p class="sub">{% if demo_mode %}Sign in with your administrator account.{% else %}Sign in to access your dashboard.{% endif %}</p>
+    <p class="sub">{% if demo_mode %}Sign in with your administrator account.{% else %}Sign in with your account.{% endif %}</p>
 
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="message {{ category }}">{{ message|safe }}</div>
@@ -62,8 +62,6 @@
     <div style="margin-top:16px;text-align:center;font-size:13px;">
       {% if demo_mode %}
         <a id="back-workspaces-link" href="/workspaces">&larr; Back to Workspace Selection</a>
-      {% else %}
-        Don't have an account? <a id="register-link" href="/register">Register here</a>
       {% endif %}
     </div>
   </main>

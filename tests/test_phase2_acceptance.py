@@ -142,10 +142,10 @@ def test_03_04_05_06_rbac_and_privilege_escalation(app, client):
     }, follow_redirects=False)
     assert r_sup_adm.status_code == 302 and "/supervisor/dashboard" in r_sup_adm.headers["Location"]
 
-    # Scenario 6: Public registration cannot create privileged accounts
+    # Scenario 6: No public self-registration — accounts are created by administrators only
     client.get("/logout")
-    reg_token = _csrf(client, "/register")
-    client.post("/register", data={
+    reg_token = _csrf(client, "/login")
+    r_reg = client.post("/register", data={
         "csrf_token": reg_token,
         "name": "Public User",
         "email": "public_reg@test.local",
@@ -153,9 +153,10 @@ def test_03_04_05_06_rbac_and_privilege_escalation(app, client):
         "employee_id": "EMP-PUB-1",
         "role": "Administrator",  # Attempted escalation
     })
+    assert r_reg.status_code == 404
+    assert client.get("/register").status_code == 404
     with app.app_context():
-        row = fetch_records("SELECT role FROM users WHERE email = 'public_reg@test.local'")[0]
-        assert row[0] == "Staff Member"
+        assert not fetch_records("SELECT id FROM users WHERE email = 'public_reg@test.local'")
 
 
 def test_07_08_09_10_departments_and_designations(app, client):
@@ -347,8 +348,14 @@ def test_18_19_20_21_size_profiles_and_cross_employee_isolation(app, client):
 
     # Scenario 21: Cross-employee profile modification impossible (route uses session["user_id"], ignores any employee_id param)
     with app.app_context():
+        from models.admin_model import create_employee_account
+        ok_other, msg_other, _ = create_employee_account(
+            full_name="Other Employee", email="other_emp@test.local", password="Password123!",
+            employee_code="EMP-OTHER-1",
+        )
+        assert ok_other, msg_other
         staff_uid = fetch_records("SELECT id FROM users WHERE email = 'staff@test.local'")[0][0]
-        pub_uid = fetch_records("SELECT id FROM users WHERE email = 'public_reg@test.local'")[0][0]
+        pub_uid = fetch_records("SELECT id FROM users WHERE email = 'other_emp@test.local'")[0][0]
         staff_profs = {p["category_id"]: p["size_label"] for p in get_employee_size_profiles(staff_uid)}
         pub_profs = {p["category_id"]: p["size_label"] for p in get_employee_size_profiles(pub_uid)}
         assert staff_profs[shirt_cat] == "L"

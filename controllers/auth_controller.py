@@ -1,6 +1,4 @@
 from flask import Blueprint, current_app, flash, redirect, render_template, request, session, url_for
-from sqlalchemy import text
-from werkzeug.security import generate_password_hash
 
 from controllers.auth_helpers import (
     VALID_WORKSPACES,
@@ -8,82 +6,9 @@ from controllers.auth_helpers import (
     validate_active_employee_by_code,
     validate_active_employee_user,
 )
-from models import db, fetch_records
-from models.user_model import authenticate_user, validate_registration_form
+from models.user_model import authenticate_user
 
 auth_bp = Blueprint("auth", __name__)
-
-
-@auth_bp.route("/register", methods=["GET", "POST"])
-def register():
-    if current_app.config.get("DEMO_MODE"):
-        flash("Self-registration is turned off. Please ask your administrator to create your account.", "error")
-        return render_template("login.html"), 403
-    if request.method == "GET":
-        return render_template("register.html")
-
-    errors = validate_registration_form(request.form)
-    if errors:
-        for message in errors:
-            flash(message, "error")
-        return render_template("register.html"), 400
-
-    name = request.form["name"].strip()
-    email = request.form["email"].strip().lower()
-    password = request.form["password"]
-    employee_id = request.form["employee_id"].strip()
-
-    try:
-        duplicates = fetch_records(
-            """
-            SELECT u.id FROM users u
-            WHERE LOWER(u.email) = :email OR LOWER(u.employee_id) = LOWER(:employee_id)
-            UNION ALL
-            SELECT e.id FROM employees e
-            WHERE LOWER(e.employee_code) = LOWER(:employee_id)
-            """,
-            {"email": email, "employee_id": employee_id},
-        )
-    except Exception:
-        db.session.rollback()
-        flash("Unable to connect to the database. Please try again.", "error")
-        return render_template("register.html"), 503
-
-    if duplicates:
-        flash("An account with this email or employee ID already exists.", "error")
-        return render_template("register.html"), 409
-
-    try:
-        password_hash = generate_password_hash(password)
-        user_id = db.session.execute(
-            text(
-                "INSERT INTO users (name, email, password, role, employee_id, is_active) "
-                "VALUES (:name, :email, :password, 'Staff Member', :employee_id, TRUE) "
-                "RETURNING id"
-            ),
-            {
-                "name": name,
-                "email": email,
-                "password": password_hash,
-                "employee_id": employee_id,
-            },
-        ).scalar()
-
-        db.session.execute(
-            text(
-                "INSERT INTO employees (user_id, employee_code, full_name, employment_type, employment_status) "
-                "VALUES (:uid, :ecode, :fname, 'Permanent', 'Active')"
-            ),
-            {"uid": user_id, "ecode": employee_id, "fname": name},
-        )
-        db.session.commit()
-    except Exception:
-        db.session.rollback()
-        flash("Unable to connect to the database. Please try again.", "error")
-        return render_template("register.html"), 503
-
-    flash("Registration successful. Please <strong>login</strong> to continue.", "success")
-    return render_template("register.html"), 200
 
 
 @auth_bp.route("/workspaces")

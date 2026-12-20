@@ -147,9 +147,9 @@ def test_01_demo_mode_auth_and_unauthenticated_rejection(app):
         assert r.status_code == 302
         assert "/login" in r.headers["Location"]
 
-    # Public registration disabled in DEMO_MODE
+    # No public self-registration route exists
     r_reg_get = client.get("/register")
-    assert r_reg_get.status_code == 403
+    assert r_reg_get.status_code == 404
 
     csrf = _csrf(client, "/login?role=admin")
     r_reg_post = client.post(
@@ -162,7 +162,7 @@ def test_01_demo_mode_auth_and_unauthenticated_rejection(app):
             "password": "Password123!",
         },
     )
-    assert r_reg_post.status_code == 403
+    assert r_reg_post.status_code == 404
 
     # Direct Staff / Supervisor login disabled in DEMO_MODE (password hashes preserved!)
     r_staff = client.post(
