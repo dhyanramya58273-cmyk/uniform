@@ -6,7 +6,7 @@
 <header class="page-header">
   <div>
     <h1>QR Distribution Station</h1>
-    <p class="subtitle">Scan a collection pass QR code, upload a QR image, or enter a manual credential. Issuance requires explicit confirmation.</p>
+    <p class="subtitle">Scan a collection pass, upload a photo of its QR code, or type the manual code. Nothing is issued until you confirm.</p>
   </div>
 </header>
 
@@ -17,7 +17,7 @@
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:18px;margin-bottom:20px;">
   <section class="card" style="padding:18px;background:#fff;border-radius:10px;">
     <h2 style="margin-top:0;">1. Camera Scanner</h2>
-    <p style="font-size:13px;color:#475569;">Requires HTTPS or localhost camera permission. Scanning populates the credential and verifies without auto-issuing.</p>
+    <p style="font-size:13px;color:#475569;">Allow camera access when your browser asks. Scanning fills in the code and checks it automatically.</p>
     <div style="display:flex;gap:8px;margin-bottom:10px;">
       <button id="start-camera-btn" type="button" style="background:#0f2744;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;">Start Camera</button>
       <button id="stop-camera-btn" type="button" style="background:#64748b;color:#fff;border:none;padding:8px 12px;border-radius:6px;cursor:pointer;" disabled>Stop Camera</button>
@@ -32,7 +32,7 @@
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <input type="hidden" id="verify-method-input" name="issuance_method" value="MANUAL_CODE">
       <div style="margin-bottom:12px;">
-        <label for="credential-input" style="display:block;font-weight:600;margin-bottom:4px;">Collection Credential</label>
+        <label for="credential-input" style="display:block;font-weight:600;margin-bottom:4px;">Collection Code</label>
         <input id="credential-input" name="credential" type="text" value="{{ raw_credential }}" placeholder="Paste or scan UT2-... credential" style="width:100%;padding:8px;border:1px solid #cbd5e1;border-radius:6px;">
       </div>
       <div style="margin-bottom:12px;">
@@ -101,7 +101,7 @@
 
   startBtn.addEventListener('click', async () => {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      statusEl.textContent = 'Camera API unavailable in this browser. Use QR image upload or manual credential entry.';
+      statusEl.textContent = 'Camera isn't available in this browser. Upload a QR image or type the manual code instead.';
       return;
     }
     try {

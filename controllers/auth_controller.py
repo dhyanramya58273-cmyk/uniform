@@ -17,7 +17,7 @@ auth_bp = Blueprint("auth", __name__)
 @auth_bp.route("/register", methods=["GET", "POST"])
 def register():
     if current_app.config.get("DEMO_MODE"):
-        flash("Public registration is disabled in administrator demonstration mode.", "error")
+        flash("Self-registration is turned off. Please ask your administrator to create your account.", "error")
         return render_template("login.html"), 403
     if request.method == "GET":
         return render_template("register.html")
@@ -133,8 +133,8 @@ def login():
 
     if demo_mode and user["role"] != "Administrator":
         flash(
-            "Direct Staff and Supervisor login is disabled in administrator demonstration mode. "
-            "Please sign in as Administrator.",
+            "Staff and Store Manager accounts can't sign in here. "
+            "Please sign in with an administrator account.",
             "error",
         )
         return render_template("login.html", next_ws=next_ws), 403

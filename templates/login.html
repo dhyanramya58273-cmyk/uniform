@@ -38,8 +38,8 @@
       <img src="{{ url_for('static', filename='images/logo-unitrack.svg') }}" alt="UniTrack 2.0">
       <div><strong>UniTrack 2.0</strong><span>Enterprise Uniform ERP</span></div>
     </div>
-    <h1>Administrator Sign In</h1>
-    <p class="sub">{% if demo_mode %}Sign in with Administrator credentials to manage live records.{% else %}Sign in to access your dashboard.{% endif %}</p>
+    <h1>{% if demo_mode %}Administrator Sign In{% else %}Sign In{% endif %}</h1>
+    <p class="sub">{% if demo_mode %}Sign in with your administrator account.{% else %}Sign in to access your dashboard.{% endif %}</p>
 
     {% for category, message in get_flashed_messages(with_categories=true) %}
       <div class="message {{ category }}">{{ message|safe }}</div>

@@ -25,7 +25,7 @@
       <h2 style="margin:10px 0 6px;">Pass Reference: {{ generated_pass.public_reference }}</h2>
       <p style="margin:4px 0;"><strong>Request:</strong> REQ-{{ "%03d"|format(generated_pass.request_id) }}</p>
       <p style="margin:4px 0;"><strong>Valid Until:</strong> {{ generated_pass.expires_at.strftime("%Y-%m-%d %H:%M UTC") if generated_pass.expires_at else "—" }}</p>
-      <p style="margin:8px 0 4px;"><strong>Manual Fallback Credential:</strong></p>
+      <p style="margin:8px 0 4px;"><strong>Manual code</strong> (use if the QR code can't be scanned):</p>
       <code id="raw-pass-credential" style="display:inline-block;background:#f1f5f9;padding:6px 10px;border-radius:6px;font-size:13px;word-break:break-all;">{{ generated_pass.raw_token }}</code>
       <p style="font-size:12px;color:#64748b;margin-top:6px;">Store or print this pass now. For security, only a cryptographic digest is stored on the server.</p>
       <div style="display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;">

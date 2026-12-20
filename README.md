@@ -63,6 +63,8 @@ procurement, returns and exchanges — with database-enforced integrity and full
 3. **Database** — on a new database run `database/schema.sql`, then migrations `001`→`008` in order.
    (Already applied on the existing Supabase project — do not re-run them there.)
 4. **Accounts** — `python create_admin.py` and `python create_supervisor.py` (passwords are prompted).
+   Maintenance: `python manage_reservations.py expire` releases expired stock reservations
+   (`--dry-run` to preview).
 5. **Run**
    ```bash
    python app.py                 # http://localhost:5000

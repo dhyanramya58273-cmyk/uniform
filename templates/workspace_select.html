@@ -127,7 +127,7 @@
 
     <div class="session-banner">
       {% if is_admin_session %}
-        <span>Signed in as <strong>{{ session.get('user_name') }}</strong> (Administrator) — Live Workspace</span>
+        <span>Signed in as <strong>{{ session.get('user_name') }}</strong> (Administrator)</span>
         <a href="/admin/dashboard" style="color:#5EEAD4;font-weight:600;text-decoration:none;">Go to Admin Dashboard &rarr;</a>
       {% else %}
         <span>Select a workspace to continue</span>
